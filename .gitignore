@@ -1,0 +1,11 @@
+node_modules
+.bun
+dist
+.env
+.env.local
+.DS_Store
+coverage
+*.log
+*.tsbuildinfo
+apps/web/.solid
+drizzle

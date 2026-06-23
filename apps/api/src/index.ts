@@ -1,0 +1,35 @@
+import cors from "@elysiajs/cors";
+import { Elysia } from "elysia";
+import { ensureDatabaseBootstrap } from "./db/bootstrap";
+import { relationshipRoutes } from "./routes/relationships";
+import { nodesRoutes } from "./routes/nodes";
+import { timelineRoutes } from "./routes/timelines";
+import { worldsRoutes } from "./routes/worlds";
+import { HttpError } from "./services/http";
+
+const app = new Elysia()
+  .use(cors())
+  .onError(({ error, set }) => {
+    if (error instanceof HttpError) {
+      set.status = error.status;
+      return { error: error.message };
+    }
+
+    set.status = 500;
+    return { error: error instanceof Error ? error.message : "Internal server error" };
+  })
+  .get("/health", () => ({ ok: true }))
+  .use(worldsRoutes)
+  .use(nodesRoutes)
+  .use(relationshipRoutes)
+  .use(timelineRoutes);
+
+await ensureDatabaseBootstrap().catch((error) => {
+  console.warn("Database bootstrap skipped:", error.message);
+});
+
+app.listen(Number(process.env.API_PORT ?? 3000));
+
+console.log(`Worldbuilder API listening on ${app.server?.hostname}:${app.server?.port}`);
+
+export type App = typeof app;

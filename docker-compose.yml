@@ -1,0 +1,45 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: worldbuilder
+      POSTGRES_PASSWORD: worldbuilder
+      POSTGRES_DB: worldbuilder
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U worldbuilder -d worldbuilder"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      target: api
+    environment:
+      DATABASE_URL: postgres://worldbuilder:worldbuilder@postgres:5432/worldbuilder
+      API_PORT: 3000
+    depends_on:
+      postgres:
+        condition: service_healthy
+    expose:
+      - "3000"
+
+  nginx:
+    build:
+      context: .
+      target: nginx
+      args:
+        VITE_API_BASE_URL: /api
+    depends_on:
+      - api
+    environment:
+      NGINX_AUTH_ENABLED: ${NGINX_AUTH_ENABLED:-true}
+      NGINX_AUTH_USERNAME: ${NGINX_AUTH_USERNAME:-worldbuilder}
+      NGINX_AUTH_PASSWORD: ${NGINX_AUTH_PASSWORD:-worldbuilder}
+    ports:
+      - "8080:80"
+
+volumes:
+  postgres-data:

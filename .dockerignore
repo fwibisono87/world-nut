@@ -1,0 +1,9 @@
+.bun
+.git
+apps/api/tsconfig.tsbuildinfo
+apps/web/dist
+apps/web/tsconfig.tsbuildinfo
+dist
+node_modules
+packages/shared/tsconfig.tsbuildinfo
+*.log
