@@ -17,6 +17,7 @@ import { GraphPage } from "./pages/GraphPage";
 import { NodeDetail } from "./pages/NodeDetail";
 import { NodeEditor } from "./pages/NodeEditor";
 import { NodesPage } from "./pages/NodesPage";
+import { SearchPage } from "./pages/SearchPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { TimelinePage } from "./pages/TimelinePage";
 import { WorldsPage } from "./pages/WorldsPage";
@@ -31,6 +32,7 @@ render(
         <Route path="/" component={WorldsPage} />
         <Route path="/w/:worldId" component={Dashboard} />
         <Route path="/w/:worldId/nodes" component={NodesPage} />
+        <Route path="/w/:worldId/search" component={SearchPage} />
         <Route path="/w/:worldId/nodes/new" component={NodeEditor} />
         <Route path="/w/:worldId/nodes/:nodeId" component={NodeDetail} />
         <Route path="/w/:worldId/nodes/:nodeId/edit" component={NodeEditor} />

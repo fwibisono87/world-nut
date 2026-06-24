@@ -1,9 +1,13 @@
 import { Elysia, t } from "elysia";
 import { eq } from "drizzle-orm";
+import { ExportBundleSchema } from "@worldbuilder/shared";
+import { Value } from "@sinclair/typebox/value";
 import { db } from "../db/client";
 import { worlds } from "../db/schema";
 import { exportWorld } from "../services/export";
+import { importWorld } from "../services/import";
 import { createWorld, getWorld } from "../services/worlds";
+import { badRequest } from "../services/http";
 
 export const worldsRoutes = new Elysia({ prefix: "/worlds" })
   .get("/", async () => db.select().from(worlds).orderBy(worlds.createdAt))
@@ -41,4 +45,19 @@ export const worldsRoutes = new Elysia({ prefix: "/worlds" })
     await db.delete(worlds).where(eq(worlds.id, params.worldId));
     return { ok: true };
   })
-  .get("/:worldId/export", async ({ params }) => exportWorld(params.worldId));
+  .get("/:worldId/export", async ({ params }) => exportWorld(params.worldId))
+  .post(
+    "/import",
+    async ({ body }) => {
+      const bundle = body as any;
+      if (!Value.Check(ExportBundleSchema, bundle)) {
+        const errors = [...Value.Errors(ExportBundleSchema, bundle)].map((e) => e.message);
+        badRequest(`Invalid bundle: ${errors.join("; ")}`);
+      }
+      const world = await importWorld(bundle);
+      return world;
+    },
+    {
+      body: t.Any()
+    }
+  );

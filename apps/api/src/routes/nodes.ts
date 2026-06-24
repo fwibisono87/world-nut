@@ -1,8 +1,8 @@
 import { Elysia, t } from "elysia";
-import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { extractWikiLinks, isNodeKind, validateAttributes, type NodeKind } from "@worldbuilder/shared";
 import { db } from "../db/client";
-import { mentions, nodes, relationships, relationTypes } from "../db/schema";
+import { mentions, nodes, nodeTags, relationships, relationTypes, tags } from "../db/schema";
 import { badRequest, notFound } from "../services/http";
 import { rebuildMentions } from "../services/mentions";
 import { uniqueNodeSlug } from "../services/slug";
@@ -22,13 +22,31 @@ export const nodesRoutes = new Elysia()
     async ({ params, query }) => {
       const clauses = [eq(nodes.worldId, params.worldId)];
       if (query.kind) clauses.push(eq(nodes.kind, query.kind));
-      if (query.q) clauses.push(or(ilike(nodes.name, `%${query.q}%`), ilike(nodes.summary, `%${query.q}%`))!);
+      if (query.q) {
+        clauses.push(
+          sql`(${nodes.searchTsv} @@ websearch_to_tsquery('simple', ${query.q}) OR ${nodes.name} ILIKE ${`%${query.q}%`})`
+        );
+      }
+
+      if (query.tag) {
+        const tagRow = await db.select().from(tags).where(and(eq(tags.worldId, params.worldId), eq(tags.name, query.tag))).limit(1);
+        if (tagRow.length > 0) {
+          const nodeIdsWithTag = db
+            .select({ nodeId: nodeTags.nodeId })
+            .from(nodeTags)
+            .where(eq(nodeTags.tagId, tagRow[0].id));
+          clauses.push(inArray(nodes.id, nodeIdsWithTag));
+        }
+      }
 
       const rows = await db
         .select()
         .from(nodes)
         .where(and(...clauses))
-        .orderBy(desc(nodes.updatedAt))
+        .orderBy(
+          query.q ? sql`ts_rank(${nodes.searchTsv}, websearch_to_tsquery('simple', ${query.q})) DESC` : sql`1`,
+          desc(nodes.updatedAt)
+        )
         .limit(Math.min(Number(query.limit) || 50, 1000));
 
       return rows;
@@ -37,6 +55,7 @@ export const nodesRoutes = new Elysia()
       query: t.Object({
         kind: t.Optional(t.String()),
         q: t.Optional(t.String()),
+        tag: t.Optional(t.String()),
         limit: t.Optional(t.String())
       })
     }
@@ -126,8 +145,15 @@ export const nodesRoutes = new Elysia()
       node: slugToNode.get(link.slug) ?? null
     }));
 
+    const nodeTagsList = await db
+      .select({ id: tags.id, name: tags.name, color: tags.color })
+      .from(nodeTags)
+      .innerJoin(tags, eq(nodeTags.tagId, tags.id))
+      .where(eq(nodeTags.nodeId, params.id));
+
     return {
       node,
+      tags: nodeTagsList,
       relationships: outgoing,
       mentionsResolved,
       backlinks: [
@@ -200,9 +226,17 @@ export const nodesRoutes = new Elysia()
         .where(and(
           eq(nodes.worldId, params.worldId),
           query.kind ? eq(nodes.kind, query.kind) : undefined,
-          query.q ? sql`(${nodes.name} ilike ${`%${query.q}%`} or similarity(${nodes.name}, ${query.q}) > 0.2)` : undefined
+          query.q ? sql`(
+            ${nodes.searchTsv} @@ websearch_to_tsquery('simple', ${query.q})
+            OR ${nodes.name} ILIKE ${`%${query.q}%`}
+            OR similarity(${nodes.name}, ${query.q}) > 0.2
+          )` : undefined
         ))
-        .orderBy(sql`similarity(${nodes.name}, ${query.q ?? ""}) desc`, desc(nodes.updatedAt))
+        .orderBy(
+          query.q ? sql`ts_rank(${nodes.searchTsv}, websearch_to_tsquery('simple', ${query.q})) DESC` : sql`1`,
+          sql`similarity(${nodes.name}, ${query.q ?? ""}) desc`,
+          desc(nodes.updatedAt)
+        )
         .limit(limit);
     },
     {

@@ -4,6 +4,7 @@ import { For, Show, createEffect, createSignal } from "solid-js";
 import { nodeKinds, type NodeKind } from "@worldbuilder/shared";
 import { AttributesForm } from "../components/AttributesForm";
 import { RelationshipEditor } from "../components/RelationshipEditor";
+import { TagPicker } from "../components/TagPicker";
 import { TipTapEditor } from "../components/TipTapEditor";
 import { api } from "../lib/api";
 
@@ -124,6 +125,16 @@ export function NodeEditor() {
           <label>Attributes</label>
           <AttributesForm kind={kind()} attributes={attributes()} onChange={setAttr} />
         </div>
+        <Show when={isEditing()}>
+          <div class="field">
+            <label>Tags</label>
+            <TagPicker
+              worldId={worldId()}
+              nodeId={nodeId()}
+              selectedTags={existing.data?.tags ?? []}
+            />
+          </div>
+        </Show>
         <div>
           <button type="submit">Save node</button>
         </div>

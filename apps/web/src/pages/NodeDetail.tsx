@@ -23,6 +23,36 @@ export function NodeDetail() {
         <A class="button" href={`/w/${worldId()}/nodes/${nodeId()}/edit`}>Edit</A>
       </header>
 
+      <Show when={(node.data?.tags?.length ?? 0) > 0}>
+        <div style={{ display: "flex", "flex-wrap": "wrap", gap: "0.375rem" }}>
+          <For each={node.data?.tags ?? []}>
+            {(tag: any) => (
+              <span
+                style={{
+                  display: "flex",
+                  "align-items": "center",
+                  gap: "0.25rem",
+                  padding: "0.1875rem 0.5rem",
+                  background: "var(--cds-layer-02, #fff)",
+                  border: "1px solid var(--cds-border-subtle-01, #e0e0e0)",
+                  "font-size": "0.8125rem"
+                }}
+              >
+                <span
+                  style={{
+                    width: "0.5rem",
+                    height: "0.5rem",
+                    "border-radius": "50%",
+                    background: tag.color ?? "#8d8d8d"
+                  }}
+                />
+                {tag.name}
+              </span>
+            )}
+          </For>
+        </div>
+      </Show>
+
       <section class="section">
         <MarkdownView
           markdown={node.data?.node.bodyMarkdown}

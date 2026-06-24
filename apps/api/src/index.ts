@@ -3,12 +3,18 @@ import { Elysia } from "elysia";
 import { ensureDatabaseBootstrap } from "./db/bootstrap";
 import { relationshipRoutes } from "./routes/relationships";
 import { nodesRoutes } from "./routes/nodes";
+import { tagRoutes } from "./routes/tags";
 import { timelineRoutes } from "./routes/timelines";
 import { worldsRoutes } from "./routes/worlds";
 import { HttpError } from "./services/http";
 
+const requireUser = new Elysia()
+  .resolve(() => ({ ownerId: "local-user" }))
+  .as("global");
+
 const app = new Elysia()
   .use(cors())
+  .use(requireUser)
   .onError(({ error, set }) => {
     if (error instanceof HttpError) {
       set.status = error.status;
@@ -32,6 +38,7 @@ const app = new Elysia()
   .use(worldsRoutes)
   .use(nodesRoutes)
   .use(relationshipRoutes)
+  .use(tagRoutes)
   .use(timelineRoutes);
 
 await ensureDatabaseBootstrap().catch((error) => {
