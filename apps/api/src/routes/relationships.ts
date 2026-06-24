@@ -1,7 +1,7 @@
 import { Elysia, t } from "elysia";
-import { eq, isNull, or } from "drizzle-orm";
+import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { db } from "../db/client";
-import { nodes, relationships, relationTypes } from "../db/schema";
+import { mentions, nodes, relationships, relationTypes } from "../db/schema";
 import { badRequest, notFound } from "../services/http";
 
 export const relationshipRoutes = new Elysia()
@@ -107,4 +107,94 @@ export const relationshipRoutes = new Elysia()
       label: item.type.directed ? item.type.inverseName : item.type.name,
       via: "relationship"
     }));
-  });
+  })
+  .get(
+    "/worlds/:worldId/graph",
+    async ({ params, query }) => {
+      const limit = Math.min(Number(query.limit) || 200, 1000);
+      const kindFilter = query.kind ?? null;
+      const relTypeFilter = query.relationType ?? null;
+      const includeMentions = query.includeMentions === "true";
+
+      const nodeClauses = [eq(nodes.worldId, params.worldId)];
+      if (kindFilter) nodeClauses.push(eq(nodes.kind, kindFilter));
+
+      const graphNodes = await db
+        .select({ id: nodes.id, name: nodes.name, kind: nodes.kind })
+        .from(nodes)
+        .where(and(...nodeClauses))
+        .limit(limit);
+
+      const nodeIds = graphNodes.map((n) => n.id);
+      if (nodeIds.length === 0) return { nodes: [], edges: [] };
+
+      const relClauses = [
+        eq(relationships.worldId, params.worldId),
+        inArray(relationships.sourceNodeId, nodeIds),
+        inArray(relationships.targetNodeId, nodeIds)
+      ];
+
+      let relRows: Array<{ sourceNodeId: string; targetNodeId: string; typeName: string; directed: boolean }>;
+
+      if (relTypeFilter) {
+        relRows = await db
+          .select({
+            sourceNodeId: relationships.sourceNodeId,
+            targetNodeId: relationships.targetNodeId,
+            typeName: relationTypes.name,
+            directed: relationTypes.directed
+          })
+          .from(relationships)
+          .innerJoin(relationTypes, eq(relationships.relationTypeId, relationTypes.id))
+          .where(and(...relClauses, eq(relationTypes.id, relTypeFilter)));
+      } else {
+        relRows = await db
+          .select({
+            sourceNodeId: relationships.sourceNodeId,
+            targetNodeId: relationships.targetNodeId,
+            typeName: relationTypes.name,
+            directed: relationTypes.directed
+          })
+          .from(relationships)
+          .innerJoin(relationTypes, eq(relationships.relationTypeId, relationTypes.id))
+          .where(and(...relClauses));
+      }
+
+      const edges: Array<{ source: string; target: string; label: string; type: string; directed: boolean }> = relRows.map((r) => ({
+        source: r.sourceNodeId,
+        target: r.targetNodeId,
+        label: r.typeName,
+        type: "relationship",
+        directed: r.directed
+      }));
+
+      if (includeMentions) {
+        const mentionRows = await db
+          .select({ sourceNodeId: mentions.sourceNodeId, targetNodeId: mentions.targetNodeId })
+          .from(mentions)
+          .where(and(
+            inArray(mentions.sourceNodeId, nodeIds),
+            inArray(mentions.targetNodeId, nodeIds)
+          ));
+        for (const m of mentionRows) {
+          edges.push({
+            source: m.sourceNodeId,
+            target: m.targetNodeId,
+            label: "mentions",
+            type: "mention" as const,
+            directed: true
+          });
+        }
+      }
+
+      return { nodes: graphNodes, edges };
+    },
+    {
+      query: t.Object({
+        kind: t.Optional(t.String()),
+        relationType: t.Optional(t.String()),
+        includeMentions: t.Optional(t.String()),
+        limit: t.Optional(t.String())
+      })
+    }
+  );

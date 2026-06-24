@@ -17,6 +17,7 @@ export function AppShell(props: ParentProps) {
             <>
               <A href={`/w/${params.worldId}`}>Dashboard</A>
               <A href={`/w/${params.worldId}/nodes`}>Nodes</A>
+              <A href={`/w/${params.worldId}/graph`}>Graph</A>
               <A href={`/w/${params.worldId}/timelines`}>Timelines</A>
               <A href={`/w/${params.worldId}/settings`}>Settings</A>
             </>

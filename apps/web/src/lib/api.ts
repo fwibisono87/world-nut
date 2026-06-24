@@ -48,5 +48,11 @@ export const api = {
   timelineView: (worldId: string, timelineIds: string[]) =>
     request<any>(`/worlds/${worldId}/timeline-view?timelineIds=${timelineIds.join(",")}`),
   createPlacement: (nodeId: string, body: Record<string, unknown>) =>
-    request<any>(`/nodes/${nodeId}/placements`, { method: "POST", body: JSON.stringify(body) })
+    request<any>(`/nodes/${nodeId}/placements`, { method: "POST", body: JSON.stringify(body) }),
+  updatePlacement: (id: string, body: Record<string, unknown>) =>
+    request<any>(`/placements/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  deletePlacement: (id: string) =>
+    request<{ ok: boolean }>(`/placements/${id}`, { method: "DELETE" }),
+  graph: (worldId: string, query = "") =>
+    request<{ nodes: any[]; edges: any[] }>(`/worlds/${worldId}/graph${query}`)
 };

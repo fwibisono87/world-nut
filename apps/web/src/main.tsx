@@ -13,6 +13,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/solid-query";
 import { render } from "solid-js/web";
 import { AppShell } from "./components/AppShell";
 import { Dashboard } from "./pages/Dashboard";
+import { GraphPage } from "./pages/GraphPage";
 import { NodeDetail } from "./pages/NodeDetail";
 import { NodeEditor } from "./pages/NodeEditor";
 import { NodesPage } from "./pages/NodesPage";
@@ -33,6 +34,7 @@ render(
         <Route path="/w/:worldId/nodes/new" component={NodeEditor} />
         <Route path="/w/:worldId/nodes/:nodeId" component={NodeDetail} />
         <Route path="/w/:worldId/nodes/:nodeId/edit" component={NodeEditor} />
+        <Route path="/w/:worldId/graph" component={GraphPage} />
         <Route path="/w/:worldId/timelines" component={TimelinePage} />
         <Route path="/w/:worldId/settings" component={SettingsPage} />
       </Router>
