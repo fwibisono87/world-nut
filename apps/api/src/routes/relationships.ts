@@ -24,6 +24,36 @@ export const relationshipRoutes = new Elysia()
       })
     }
   )
+  .patch(
+    "/relation-types/:id",
+    async ({ params, body }) => {
+      if (Object.keys(body).length === 0) {
+        const [existing] = await db.select().from(relationTypes).where(eq(relationTypes.id, params.id)).limit(1);
+        if (!existing) notFound("Relation type not found");
+        return existing;
+      }
+      const [type] = await db
+        .update(relationTypes)
+        .set(body)
+        .where(eq(relationTypes.id, params.id))
+        .returning();
+      if (!type) notFound("Relation type not found");
+      return type;
+    },
+    {
+      body: t.Partial(t.Object({
+        name: t.String({ minLength: 1 }),
+        inverseName: t.String({ minLength: 1 }),
+        directed: t.Boolean(),
+        sourceKind: t.Nullable(t.String()),
+        targetKind: t.Nullable(t.String())
+      }))
+    }
+  )
+  .delete("/relation-types/:id", async ({ params }) => {
+    await db.delete(relationTypes).where(eq(relationTypes.id, params.id));
+    return { ok: true };
+  })
   .post(
     "/relationships",
     async ({ body }) => {

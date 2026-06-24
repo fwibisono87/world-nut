@@ -1,6 +1,13 @@
 import { Elysia, t } from "elysia";
 import { and, eq, inArray } from "drizzle-orm";
-import { formatDate, toSortKey, type CalendarSystem, type NativeDate, type Precision } from "@worldbuilder/shared";
+import {
+  formatDate,
+  toSortKey,
+  validateNative,
+  type CalendarSystem,
+  type NativeDate,
+  type Precision
+} from "@worldbuilder/shared";
 import { db } from "../db/client";
 import { calendarSystems, nodes, placements, timelines } from "../db/schema";
 import { badRequest, notFound } from "../services/http";
@@ -24,6 +31,29 @@ export const timelineRoutes = new Elysia()
       })
     }
   )
+  .patch(
+    "/calendar-systems/:id",
+    async ({ params, body }) => {
+      const [system] = await db
+        .update(calendarSystems)
+        .set({ ...body, updatedAt: new Date() })
+        .where(eq(calendarSystems.id, params.id))
+        .returning();
+      if (!system) notFound("Calendar system not found");
+      return system;
+    },
+    {
+      body: t.Partial(t.Object({
+        name: t.String({ minLength: 1 }),
+        kind: t.Union([t.Literal("gregorian"), t.Literal("custom")]),
+        config: t.Record(t.String(), t.Unknown())
+      }))
+    }
+  )
+  .delete("/calendar-systems/:id", async ({ params }) => {
+    await db.delete(calendarSystems).where(eq(calendarSystems.id, params.id));
+    return { ok: true };
+  })
   .get("/worlds/:worldId/timelines", async ({ params }) =>
     db.select().from(timelines).where(eq(timelines.worldId, params.worldId)).orderBy(timelines.position)
   )
@@ -43,6 +73,30 @@ export const timelineRoutes = new Elysia()
       })
     }
   )
+  .patch(
+    "/timelines/:id",
+    async ({ params, body }) => {
+      const [timeline] = await db
+        .update(timelines)
+        .set({ ...body, updatedAt: new Date() })
+        .where(eq(timelines.id, params.id))
+        .returning();
+      if (!timeline) notFound("Timeline not found");
+      return timeline;
+    },
+    {
+      body: t.Partial(t.Object({
+        name: t.String({ minLength: 1 }),
+        description: t.Nullable(t.String()),
+        color: t.Nullable(t.String()),
+        position: t.Number()
+      }))
+    }
+  )
+  .delete("/timelines/:id", async ({ params }) => {
+    await db.delete(timelines).where(eq(timelines.id, params.id));
+    return { ok: true };
+  })
   .get("/timelines/:id/placements", async ({ params }) =>
     jsonSafe(
       await db
@@ -68,7 +122,14 @@ export const timelineRoutes = new Elysia()
         kind: systemRow.kind as "gregorian" | "custom",
         config: systemRow.config as CalendarSystem["config"]
       };
-      const range = toSortKey(body.native as NativeDate, system, body.precision as Precision);
+
+      const native = body.native as NativeDate;
+      const precision = body.precision as Precision;
+
+      const validationError = validateNative(native, precision, system);
+      if (validationError) badRequest(validationError);
+
+      const range = toSortKey(native, system, precision);
 
       const [placement] = await db
         .insert(placements)
@@ -94,6 +155,60 @@ export const timelineRoutes = new Elysia()
       })
     }
   )
+  .patch(
+    "/placements/:id",
+    async ({ params, body }) => {
+      const [existing] = await db.select().from(placements).where(eq(placements.id, params.id)).limit(1);
+      if (!existing) notFound("Placement not found");
+
+      const [timeline] = await db.select().from(timelines).where(eq(timelines.id, existing.timelineId));
+      if (!timeline) notFound("Timeline not found");
+
+      const [systemRow] = await db.select().from(calendarSystems).where(eq(calendarSystems.id, timeline.calendarSystemId));
+      if (!systemRow) notFound("Calendar system not found");
+
+      const system: CalendarSystem = {
+        id: systemRow.id,
+        name: systemRow.name,
+        kind: systemRow.kind as "gregorian" | "custom",
+        config: systemRow.config as CalendarSystem["config"]
+      };
+
+      const native = (body.native ?? existing.native) as NativeDate;
+      const precision = (body.precision ?? existing.precision) as Precision;
+
+      const validationError = validateNative(native, precision, system);
+      if (validationError) badRequest(validationError);
+
+      const range = toSortKey(native, system, precision);
+
+      const [placement] = await db
+        .update(placements)
+        .set({
+          native: body.native ?? existing.native,
+          precision: body.precision ?? existing.precision,
+          sortStart: range.start,
+          sortEnd: range.end === range.start ? null : range.end,
+          labelOverride: body.labelOverride !== undefined ? body.labelOverride : existing.labelOverride,
+          updatedAt: new Date()
+        })
+        .where(eq(placements.id, params.id))
+        .returning();
+
+      return jsonSafe(placement);
+    },
+    {
+      body: t.Partial(t.Object({
+        native: t.Record(t.String(), t.Number()),
+        precision: t.Union([t.Literal("year"), t.Literal("month"), t.Literal("day"), t.Literal("exact")]),
+        labelOverride: t.Nullable(t.String())
+      }))
+    }
+  )
+  .delete("/placements/:id", async ({ params }) => {
+    await db.delete(placements).where(eq(placements.id, params.id));
+    return { ok: true };
+  })
   .get(
     "/worlds/:worldId/timeline-view",
     async ({ params, query }) => {

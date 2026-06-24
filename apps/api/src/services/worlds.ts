@@ -1,15 +1,17 @@
 import { eq } from "drizzle-orm";
-import { slugify } from "@worldbuilder/shared";
 import { db } from "../db/client";
 import { calendarSystems, worlds } from "../db/schema";
 import { notFound } from "./http";
+import { uniqueWorldSlug } from "./slug";
 
 export async function createWorld(input: { name: string; summary?: string; bodyMarkdown?: string }) {
+  const slug = await uniqueWorldSlug(input.name);
+
   const [world] = await db
     .insert(worlds)
     .values({
       name: input.name,
-      slug: slugify(input.name),
+      slug,
       summary: input.summary,
       bodyMarkdown: input.bodyMarkdown
     })

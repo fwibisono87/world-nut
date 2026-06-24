@@ -1,10 +1,11 @@
 import { Elysia, t } from "elysia";
 import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
-import { isNodeKind, slugify } from "@worldbuilder/shared";
+import { isNodeKind, validateAttributes, type NodeKind } from "@worldbuilder/shared";
 import { db } from "../db/client";
 import { mentions, nodes, relationships, relationTypes } from "../db/schema";
 import { badRequest, notFound } from "../services/http";
 import { rebuildMentions } from "../services/mentions";
+import { uniqueNodeSlug } from "../services/slug";
 
 const nodeBody = t.Object({
   kind: t.String(),
@@ -23,12 +24,14 @@ export const nodesRoutes = new Elysia()
       if (query.kind) clauses.push(eq(nodes.kind, query.kind));
       if (query.q) clauses.push(or(ilike(nodes.name, `%${query.q}%`), ilike(nodes.summary, `%${query.q}%`))!);
 
-      return db
+      const rows = await db
         .select()
         .from(nodes)
         .where(and(...clauses))
         .orderBy(desc(nodes.updatedAt))
-        .limit(query.limit ? Number(query.limit) : 50);
+        .limit(Math.min(Number(query.limit) || 50, 1000));
+
+      return rows;
     },
     {
       query: t.Object({
@@ -43,13 +46,18 @@ export const nodesRoutes = new Elysia()
     async ({ params, body }) => {
       if (!isNodeKind(body.kind)) badRequest(`Unsupported node kind: ${body.kind}`);
 
+      const attrErrors = validateAttributes(body.kind as NodeKind, body.attributes ?? {});
+      if (attrErrors.length > 0) badRequest(`Attribute validation: ${attrErrors.join("; ")}`);
+
+      const slug = await uniqueNodeSlug(body.name, params.worldId);
+
       const [node] = await db
         .insert(nodes)
         .values({
           worldId: params.worldId,
           kind: body.kind,
           name: body.name,
-          slug: slugify(body.name),
+          slug,
           summary: body.summary,
           bodyMarkdown: body.bodyMarkdown,
           attributes: body.attributes ?? {},
@@ -70,14 +78,28 @@ export const nodesRoutes = new Elysia()
       .select({ relationship: relationships, type: relationTypes })
       .from(relationships)
       .innerJoin(relationTypes, eq(relationships.relationTypeId, relationTypes.id))
-      .where(eq(relationships.sourceNodeId, params.id));
+      .where(and(eq(relationships.sourceNodeId, params.id), eq(relationTypes.directed, true)));
 
-    const inbound = await db
+    const inboundDirected = await db
       .select({ relationship: relationships, type: relationTypes, source: nodes })
       .from(relationships)
       .innerJoin(relationTypes, eq(relationships.relationTypeId, relationTypes.id))
       .innerJoin(nodes, eq(relationships.sourceNodeId, nodes.id))
-      .where(eq(relationships.targetNodeId, params.id));
+      .where(and(eq(relationships.targetNodeId, params.id), eq(relationTypes.directed, true)));
+
+    const inboundUndirectedAsTarget = await db
+      .select({ relationship: relationships, type: relationTypes, source: nodes })
+      .from(relationships)
+      .innerJoin(relationTypes, eq(relationships.relationTypeId, relationTypes.id))
+      .innerJoin(nodes, eq(relationships.sourceNodeId, nodes.id))
+      .where(and(eq(relationships.targetNodeId, params.id), eq(relationTypes.directed, false)));
+
+    const inboundUndirectedAsSource = await db
+      .select({ relationship: relationships, type: relationTypes, source: nodes })
+      .from(relationships)
+      .innerJoin(relationTypes, eq(relationships.relationTypeId, relationTypes.id))
+      .innerJoin(nodes, eq(relationships.targetNodeId, nodes.id))
+      .where(and(eq(relationships.sourceNodeId, params.id), eq(relationTypes.directed, false)));
 
     const inboundMentions = await db
       .select({ source: nodes })
@@ -89,15 +111,25 @@ export const nodesRoutes = new Elysia()
       node,
       relationships: outgoing,
       backlinks: [
-        ...inbound.map((item) => ({
+        ...inboundDirected.map((item) => ({
           node: item.source,
-          label: item.type.directed ? item.type.inverseName : item.type.name,
-          via: "relationship"
+          label: item.type.inverseName,
+          via: "relationship" as const
+        })),
+        ...inboundUndirectedAsTarget.map((item) => ({
+          node: item.source,
+          label: item.type.name,
+          via: "relationship" as const
+        })),
+        ...inboundUndirectedAsSource.map((item) => ({
+          node: item.source,
+          label: item.type.name,
+          via: "relationship" as const
         })),
         ...inboundMentions.map((item) => ({
           node: item.source,
           label: "mentioned by",
-          via: "mention"
+          via: "mention" as const
         }))
       ]
     };
@@ -105,19 +137,30 @@ export const nodesRoutes = new Elysia()
   .patch(
     "/nodes/:id",
     async ({ params, body }) => {
+      const existing = await db.select().from(nodes).where(eq(nodes.id, params.id)).limit(1);
+      if (!existing.length) notFound("Node not found");
+      const current = existing[0];
+
+      const kind = (body.kind ?? current.kind) as string;
       if (body.kind && !isNodeKind(body.kind)) badRequest(`Unsupported node kind: ${body.kind}`);
+
+      if (body.attributes) {
+        const attrErrors = validateAttributes(kind as NodeKind, body.attributes);
+        if (attrErrors.length > 0) badRequest(`Attribute validation: ${attrErrors.join("; ")}`);
+      }
+
+      const slug = body.name ? await uniqueNodeSlug(body.name, current.worldId) : undefined;
 
       const [node] = await db
         .update(nodes)
         .set({
           ...body,
-          slug: body.name ? slugify(body.name) : undefined,
+          slug,
           updatedAt: new Date()
         })
         .where(eq(nodes.id, params.id))
         .returning();
 
-      if (!node) notFound("Node not found");
       await rebuildMentions(node.id, node.worldId, node.bodyMarkdown);
       return node;
     },
@@ -129,8 +172,9 @@ export const nodesRoutes = new Elysia()
   })
   .get(
     "/worlds/:worldId/search",
-    async ({ params, query }) =>
-      db
+    async ({ params, query }) => {
+      const limit = Math.min(Number(query.limit) || 20, 100);
+      return db
         .select()
         .from(nodes)
         .where(and(
@@ -139,7 +183,8 @@ export const nodesRoutes = new Elysia()
           query.q ? sql`(${nodes.name} ilike ${`%${query.q}%`} or similarity(${nodes.name}, ${query.q}) > 0.2)` : undefined
         ))
         .orderBy(sql`similarity(${nodes.name}, ${query.q ?? ""}) desc`, desc(nodes.updatedAt))
-        .limit(query.limit ? Number(query.limit) : 20),
+        .limit(limit);
+    },
     {
       query: t.Object({
         q: t.Optional(t.String()),

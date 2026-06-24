@@ -1,4 +1,5 @@
 import { Type, type Static } from "@sinclair/typebox";
+import { Value } from "@sinclair/typebox/value";
 
 export const nodeKinds = [
   "species",
@@ -114,6 +115,13 @@ export const globalRelationTypeSeeds = [
 
 export function isNodeKind(value: string): value is NodeKind {
   return (nodeKinds as readonly string[]).includes(value);
+}
+
+export function validateAttributes(kind: NodeKind, attributes: Record<string, unknown>): string[] {
+  const schema = AttributeSchemas[kind];
+  if (!schema) return [];
+  const errors = [...Value.Errors(schema, attributes)];
+  return errors.map((e) => e.message);
 }
 
 export function slugify(input: string): string {

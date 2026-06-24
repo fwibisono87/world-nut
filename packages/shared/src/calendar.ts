@@ -42,6 +42,31 @@ export type SortRange = {
   end: bigint;
 };
 
+export function validateNative(native: NativeDate, precision: Precision, system: CalendarSystem): string | null {
+  if (system.kind === "gregorian") {
+    const g = native as GregorianNativeDate;
+    if (precision !== "year" && g.month != null && (g.month < 1 || g.month > 12)) return "month must be 1-12";
+    if (precision === "day" || precision === "exact") {
+      if (g.day != null) {
+        if (g.month == null) return "day requires month";
+        const max = daysInMonth(g.year, g.month);
+        if (g.day < 1 || g.day > max) return `day must be 1-${max}`;
+      }
+    }
+    return null;
+  }
+
+  const subs = system.config?.subdivisions ?? [];
+  const subByPrecision: Record<string, number> = { year: 0, month: 1, day: subs.length, exact: subs.length };
+  const maxDepth = subByPrecision[precision] ?? subs.length;
+  for (let i = 0; i < maxDepth; i++) {
+    const sub = subs[i];
+    const raw = (native as CustomNativeDate)[sub.name];
+    if (raw != null && (raw < 1 || raw > sub.count)) return `${sub.name} must be 1-${sub.count}`;
+  }
+  return null;
+}
+
 const dayMs = 86_400_000;
 
 export function toSortKey(native: NativeDate, system: CalendarSystem, precision: Precision): SortRange {

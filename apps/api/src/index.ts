@@ -15,6 +15,16 @@ const app = new Elysia()
       return { error: error.message };
     }
 
+    const pgCode = (error as any)?.code;
+    if (pgCode === "23505") {
+      set.status = 400;
+      return { error: "Name already exists" };
+    }
+    if (pgCode === "23503") {
+      set.status = 400;
+      return { error: "Cannot delete: still referenced by other records" };
+    }
+
     set.status = 500;
     return { error: error instanceof Error ? error.message : "Internal server error" };
   })
