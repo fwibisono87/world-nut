@@ -1,6 +1,6 @@
 import { Elysia, t } from "elysia";
-import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
-import { isNodeKind, validateAttributes, type NodeKind } from "@worldbuilder/shared";
+import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { extractWikiLinks, isNodeKind, validateAttributes, type NodeKind } from "@worldbuilder/shared";
 import { db } from "../db/client";
 import { mentions, nodes, relationships, relationTypes } from "../db/schema";
 import { badRequest, notFound } from "../services/http";
@@ -75,9 +75,10 @@ export const nodesRoutes = new Elysia()
     if (!node) notFound("Node not found");
 
     const outgoing = await db
-      .select({ relationship: relationships, type: relationTypes })
+      .select({ relationship: relationships, type: relationTypes, target: { id: nodes.id, name: nodes.name, kind: nodes.kind } })
       .from(relationships)
       .innerJoin(relationTypes, eq(relationships.relationTypeId, relationTypes.id))
+      .innerJoin(nodes, eq(relationships.targetNodeId, nodes.id))
       .where(and(eq(relationships.sourceNodeId, params.id), eq(relationTypes.directed, true)));
 
     const inboundDirected = await db
@@ -107,9 +108,28 @@ export const nodesRoutes = new Elysia()
       .innerJoin(nodes, eq(mentions.sourceNodeId, nodes.id))
       .where(eq(mentions.targetNodeId, params.id));
 
+    const wikiLinks = extractWikiLinks(node.bodyMarkdown);
+    const mentionedSlugs = [...new Set(wikiLinks.map((l) => l.slug))];
+    let mentionedNodes: Array<{ id: string; name: string; slug: string; kind: string }> = [];
+    if (mentionedSlugs.length > 0) {
+      mentionedNodes = await db
+        .select({ id: nodes.id, name: nodes.name, slug: nodes.slug, kind: nodes.kind })
+        .from(nodes)
+        .where(and(eq(nodes.worldId, node.worldId), inArray(nodes.slug, mentionedSlugs)));
+    }
+    const slugToNode = new Map(mentionedNodes.map((n) => [n.slug, n]));
+    const mentionsResolved = wikiLinks.map((link) => ({
+      raw: link.raw,
+      target: link.target,
+      display: link.display,
+      slug: link.slug,
+      node: slugToNode.get(link.slug) ?? null
+    }));
+
     return {
       node,
       relationships: outgoing,
+      mentionsResolved,
       backlinks: [
         ...inboundDirected.map((item) => ({
           node: item.source,

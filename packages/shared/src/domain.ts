@@ -124,6 +124,68 @@ export function validateAttributes(kind: NodeKind, attributes: Record<string, un
   return errors.map((e) => e.message);
 }
 
+export type AttributeFieldType = "text" | "select" | "stringArray" | "nodeRef";
+
+export type AttributeFieldSpec = {
+  key: string;
+  label: string;
+  type: AttributeFieldType;
+  options?: string[];
+};
+
+export const attributeFieldSpecs: Record<NodeKind, AttributeFieldSpec[]> = {
+  species: [
+    { key: "classification", label: "Classification", type: "text" },
+    { key: "habitat", label: "Habitat", type: "text" },
+    { key: "lifespan", label: "Lifespan", type: "text" },
+    { key: "traits", label: "Traits", type: "stringArray" }
+  ],
+  technology: [
+    { key: "techLevel", label: "Tech level", type: "text" },
+    { key: "status", label: "Status", type: "select", options: ["theoretical", "prototype", "deployed", "lost"] },
+    { key: "prerequisites", label: "Prerequisites", type: "stringArray" }
+  ],
+  artifact: [
+    { key: "material", label: "Material", type: "text" },
+    { key: "origin", label: "Origin", type: "text" },
+    { key: "powers", label: "Powers", type: "stringArray" },
+    { key: "currentLocationNodeId", label: "Current location", type: "nodeRef" }
+  ],
+  character: [
+    { key: "aliases", label: "Aliases", type: "stringArray" },
+    { key: "speciesNodeId", label: "Species", type: "nodeRef" },
+    { key: "status", label: "Status", type: "select", options: ["alive", "dead", "unknown"] }
+  ],
+  location: [
+    { key: "locationType", label: "Location type", type: "text" },
+    { key: "parentLocationNodeId", label: "Parent location", type: "nodeRef" }
+  ],
+  faction: [
+    { key: "factionType", label: "Faction type", type: "text" },
+    { key: "allegiance", label: "Allegiance", type: "text" }
+  ],
+  "magic-system": [
+    { key: "source", label: "Source", type: "text" },
+    { key: "rules", label: "Rules", type: "stringArray" },
+    { key: "costs", label: "Costs", type: "stringArray" },
+    { key: "limits", label: "Limits", type: "stringArray" }
+  ],
+  language: [
+    { key: "family", label: "Language family", type: "text" },
+    { key: "writingSystem", label: "Writing system", type: "text" },
+    { key: "speakersNodeIds", label: "Speakers", type: "nodeRef" }
+  ],
+  religion: [
+    { key: "deities", label: "Deities", type: "stringArray" },
+    { key: "practices", label: "Practices", type: "stringArray" },
+    { key: "originNodeId", label: "Origin", type: "nodeRef" }
+  ],
+  event: [],
+  era: [],
+  note: [],
+  custom: []
+};
+
 export function slugify(input: string): string {
   return input
     .trim()

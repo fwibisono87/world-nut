@@ -28,10 +28,17 @@ export const api = {
   node: (nodeId: string) => request<any>(`/nodes/${nodeId}`),
   updateNode: (nodeId: string, body: Record<string, unknown>) =>
     request<any>(`/nodes/${nodeId}`, { method: "PATCH", body: JSON.stringify(body) }),
+  deleteNode: (nodeId: string) =>
+    request<{ ok: boolean }>(`/nodes/${nodeId}`, { method: "DELETE" }),
   search: (worldId: string, q: string) => request<any[]>(`/worlds/${worldId}/search?q=${encodeURIComponent(q)}`),
   relationTypes: (worldId: string) => request<any[]>(`/worlds/${worldId}/relation-types`),
+  createRelationType: (worldId: string, body: Record<string, unknown>) =>
+    request<any>(`/worlds/${worldId}/relation-types`, { method: "POST", body: JSON.stringify(body) }),
+  relationships: (nodeId: string) => request<any[]>(`/nodes/${nodeId}/relationships`),
   createRelationship: (body: Record<string, unknown>) =>
     request<any>("/relationships", { method: "POST", body: JSON.stringify(body) }),
+  deleteRelationship: (id: string) =>
+    request<{ ok: boolean }>(`/relationships/${id}`, { method: "DELETE" }),
   calendarSystems: (worldId: string) => request<any[]>(`/worlds/${worldId}/calendar-systems`),
   createCalendarSystem: (worldId: string, body: Record<string, unknown>) =>
     request<any>(`/worlds/${worldId}/calendar-systems`, { method: "POST", body: JSON.stringify(body) }),

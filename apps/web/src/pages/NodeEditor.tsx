@@ -1,7 +1,9 @@
 import { useNavigate, useParams } from "@solidjs/router";
 import { createMutation, createQuery, useQueryClient } from "@tanstack/solid-query";
 import { For, Show, createEffect, createSignal } from "solid-js";
-import { nodeKinds } from "@worldbuilder/shared";
+import { nodeKinds, type NodeKind } from "@worldbuilder/shared";
+import { AttributesForm } from "../components/AttributesForm";
+import { RelationshipEditor } from "../components/RelationshipEditor";
 import { TipTapEditor } from "../components/TipTapEditor";
 import { api } from "../lib/api";
 
@@ -18,11 +20,16 @@ export function NodeEditor() {
     enabled: isEditing()
   }));
 
-  const [kind, setKind] = createSignal("note");
+  const relationTypes = createQuery(() => ({
+    queryKey: ["relationTypes", worldId()],
+    queryFn: () => api.relationTypes(worldId())
+  }));
+
+  const [kind, setKind] = createSignal<NodeKind>("note");
   const [name, setName] = createSignal("");
   const [summary, setSummary] = createSignal("");
   const [bodyMarkdown, setBodyMarkdown] = createSignal("");
-  const [attributes, setAttributes] = createSignal("{}");
+  const [attributes, setAttributes] = createSignal<Record<string, unknown>>({});
 
   createEffect(() => {
     const node = existing.data?.node;
@@ -31,8 +38,20 @@ export function NodeEditor() {
     setName(node.name);
     setSummary(node.summary ?? "");
     setBodyMarkdown(node.bodyMarkdown ?? "");
-    setAttributes(JSON.stringify(node.attributes ?? {}, null, 2));
+    setAttributes(node.attributes ?? {});
   });
+
+  function setAttr(key: string, value: unknown) {
+    setAttributes((prev) => {
+      const next = { ...prev };
+      if (value === undefined) {
+        delete next[key];
+      } else {
+        next[key] = value;
+      }
+      return next;
+    });
+  }
 
   const save = createMutation(() => ({
     mutationFn: async () => {
@@ -41,12 +60,13 @@ export function NodeEditor() {
         name: name(),
         summary: summary() || null,
         bodyMarkdown: bodyMarkdown() || null,
-        attributes: JSON.parse(attributes() || "{}")
+        attributes: attributes()
       };
       return isEditing() ? api.updateNode(nodeId(), payload) : api.createNode(worldId(), payload);
     },
     onSuccess: (node) => {
       client.invalidateQueries({ queryKey: ["nodes", worldId()] });
+      client.invalidateQueries({ queryKey: ["node", node.id] });
       navigate(`/w/${worldId()}/nodes/${node.id}`);
     }
   }));
@@ -74,7 +94,7 @@ export function NodeEditor() {
       >
         <div class="field">
           <label for="node-kind">Kind</label>
-          <select id="node-kind" value={kind()} onChange={(event) => setKind(event.currentTarget.value)}>
+          <select id="node-kind" value={kind()} onChange={(event) => setKind(event.currentTarget.value as NodeKind)}>
             <For each={nodeKinds}>{(item) => <option value={item}>{item}</option>}</For>
           </select>
         </div>
@@ -101,13 +121,25 @@ export function NodeEditor() {
           />
         </div>
         <div class="field">
-          <label for="node-attributes">Attributes JSON</label>
-          <textarea id="node-attributes" value={attributes()} onInput={(event) => setAttributes(event.currentTarget.value)} />
+          <label>Attributes</label>
+          <AttributesForm kind={kind()} attributes={attributes()} onChange={setAttr} />
         </div>
         <div>
           <button type="submit">Save node</button>
         </div>
       </form>
+      <Show when={isEditing() && existing.data?.node}>
+        <section class="section" style={{ "margin-top": "2rem" }}>
+          <h2>Relationships</h2>
+          <RelationshipEditor
+            worldId={worldId()}
+            nodeId={nodeId()}
+            nodeKind={existing.data!.node.kind}
+            relationTypes={relationTypes.data ?? []}
+            onCreated={() => client.invalidateQueries({ queryKey: ["node", nodeId()] })}
+          />
+        </section>
+      </Show>
     </div>
   );
 }
