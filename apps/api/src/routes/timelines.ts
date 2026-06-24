@@ -6,7 +6,10 @@ import {
   validateNative,
   type CalendarSystem,
   type NativeDate,
-  type Precision
+  type Precision,
+  CalendarSystemResponse,
+  TimelineResponse,
+  TimelineViewResponse
 } from "@worldbuilder/shared";
 import { db } from "../db/client";
 import { calendarSystems, nodes, placements, timelines } from "../db/schema";
@@ -15,8 +18,9 @@ import { jsonSafe } from "../services/serialize";
 
 export const timelineRoutes = new Elysia()
   .get("/worlds/:worldId/calendar-systems", async ({ params }) =>
-    db.select().from(calendarSystems).where(eq(calendarSystems.worldId, params.worldId))
-  )
+    jsonSafe(await db.select().from(calendarSystems).where(eq(calendarSystems.worldId, params.worldId))), {
+    response: t.Array(CalendarSystemResponse)
+  })
   .post(
     "/worlds/:worldId/calendar-systems",
     async ({ params, body }) => {
@@ -55,8 +59,9 @@ export const timelineRoutes = new Elysia()
     return { ok: true };
   })
   .get("/worlds/:worldId/timelines", async ({ params }) =>
-    db.select().from(timelines).where(eq(timelines.worldId, params.worldId)).orderBy(timelines.position)
-  )
+    jsonSafe(await db.select().from(timelines).where(eq(timelines.worldId, params.worldId)).orderBy(timelines.position)), {
+    response: t.Array(TimelineResponse)
+  })
   .post(
     "/worlds/:worldId/timelines",
     async ({ params, body }) => {
@@ -257,6 +262,7 @@ export const timelineRoutes = new Elysia()
     {
       query: t.Object({
         timelineIds: t.String()
-      })
+      }),
+      response: TimelineViewResponse
     }
   );

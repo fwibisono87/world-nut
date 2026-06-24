@@ -16,7 +16,9 @@
     "baseUrl": ".",
     "paths": {
       "@worldbuilder/shared": ["packages/shared/src/index.ts"],
-      "@worldbuilder/shared/*": ["packages/shared/src/*"]
+      "@worldbuilder/shared/*": ["packages/shared/src/*"],
+      "@worldbuilder/api": ["apps/api/src/app.ts"],
+      "@worldbuilder/api/*": ["apps/api/src/*"]
     }
   }
 }

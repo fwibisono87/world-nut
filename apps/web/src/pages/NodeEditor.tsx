@@ -35,11 +35,11 @@ export function NodeEditor() {
   createEffect(() => {
     const node = existing.data?.node;
     if (!node) return;
-    setKind(node.kind);
+    setKind(node.kind as NodeKind);
     setName(node.name);
     setSummary(node.summary ?? "");
     setBodyMarkdown(node.bodyMarkdown ?? "");
-    setAttributes(node.attributes ?? {});
+    setAttributes((node.attributes ?? {}) as Record<string, unknown>);
   });
 
   function setAttr(key: string, value: unknown) {

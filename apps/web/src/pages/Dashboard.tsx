@@ -6,7 +6,7 @@ export function Dashboard() {
   const params = useParams();
   const worldId = () => params.worldId!;
   const world = createQuery(() => ({ queryKey: ["world", worldId()], queryFn: () => api.world(worldId()) }));
-  const nodes = createQuery(() => ({ queryKey: ["nodes", worldId()], queryFn: () => api.nodes(worldId(), "?limit=8") }));
+  const nodes = createQuery(() => ({ queryKey: ["nodes", worldId()], queryFn: () => api.nodes(worldId(), { limit: "8" }) }));
 
   return (
     <div class="page">

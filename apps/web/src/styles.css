@@ -57,77 +57,6 @@ h3 {
   line-height: 1.375;
 }
 
-.app {
-  min-height: 100vh;
-  background: var(--cds-background, #ffffff);
-}
-
-.shell-header {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  height: 3rem;
-  display: flex;
-  align-items: center;
-  gap: 0;
-  background: var(--cds-background-inverse, #161616);
-  color: var(--cds-text-inverse, #ffffff);
-}
-
-.shell-brand {
-  display: flex;
-  align-items: center;
-  height: 3rem;
-  padding: 0 1rem;
-  color: var(--cds-text-inverse, #ffffff);
-  font-size: 0.875rem;
-  font-weight: 600;
-  letter-spacing: 0;
-}
-
-.shell-brand:hover {
-  text-decoration: none;
-  background: #393939;
-}
-
-.shell-title {
-  padding-inline: 1rem;
-  color: #c6c6c6;
-  font-size: 0.875rem;
-}
-
-.layout {
-  display: grid;
-  grid-template-columns: 16rem minmax(0, 1fr);
-  min-height: calc(100vh - 3rem);
-}
-
-.side-nav {
-  background: var(--cds-layer-01, #f4f4f4);
-  border-right: 1px solid var(--cds-border-subtle-01, #e0e0e0);
-  padding-block: 1rem;
-}
-
-.side-nav a {
-  display: flex;
-  align-items: center;
-  min-height: 2rem;
-  padding: 0 1rem;
-  color: var(--cds-text-secondary, #525252);
-  font-size: 0.875rem;
-}
-
-.side-nav a:hover {
-  background: var(--cds-layer-hover-01, #e8e8e8);
-  color: var(--cds-text-primary, #161616);
-  text-decoration: none;
-}
-
-.main {
-  min-width: 0;
-  padding: 2rem;
-}
-
 .page {
   display: grid;
   gap: 2rem;
@@ -343,39 +272,6 @@ pre {
   color: var(--cds-text-secondary, #525252);
   background: var(--cds-layer-01, #f4f4f4);
   border: 1px solid var(--cds-border-subtle-01, #e0e0e0);
-}
-
-@media (max-width: 768px) {
-  .layout {
-    display: block;
-    min-height: 0;
-  }
-
-  .side-nav {
-    display: flex;
-    overflow-x: auto;
-    height: 3rem;
-    padding-block: 0;
-    border-right: 0;
-    border-bottom: 1px solid var(--cds-border-subtle-01, #e0e0e0);
-  }
-
-  .side-nav a {
-    min-height: 3rem;
-    white-space: nowrap;
-  }
-
-  .main {
-    padding: 1rem;
-  }
-
-  .shell-title {
-    display: none;
-  }
-
-  .page-header {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* TipTap editor */

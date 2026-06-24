@@ -1,11 +1,12 @@
 import { Elysia, t } from "elysia";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
-import { extractWikiLinks, isNodeKind, validateAttributes, type NodeKind } from "@worldbuilder/shared";
+import { extractWikiLinks, isNodeKind, validateAttributes, type NodeKind, NodeResponse, NodeDetailResponse, OkResponse } from "@worldbuilder/shared";
 import { db } from "../db/client";
 import { mentions, nodes, nodeTags, relationships, relationTypes, tags } from "../db/schema";
 import { badRequest, notFound } from "../services/http";
 import { rebuildMentions } from "../services/mentions";
 import { uniqueNodeSlug } from "../services/slug";
+import { jsonSafe } from "../services/serialize";
 
 const nodeBody = t.Object({
   kind: t.String(),
@@ -49,7 +50,7 @@ export const nodesRoutes = new Elysia()
         )
         .limit(Math.min(Number(query.limit) || 50, 1000));
 
-      return rows;
+      return jsonSafe(rows);
     },
     {
       query: t.Object({
@@ -57,7 +58,8 @@ export const nodesRoutes = new Elysia()
         q: t.Optional(t.String()),
         tag: t.Optional(t.String()),
         limit: t.Optional(t.String())
-      })
+      }),
+      response: t.Array(NodeResponse)
     }
   )
   .post(
@@ -85,9 +87,9 @@ export const nodesRoutes = new Elysia()
         .returning();
 
       await rebuildMentions(node.id, node.worldId, node.bodyMarkdown);
-      return node;
+      return jsonSafe(node);
     },
-    { body: nodeBody }
+    { body: nodeBody, response: NodeResponse }
   )
   .get("/nodes/:id", async ({ params }) => {
     const [node] = await db.select().from(nodes).where(eq(nodes.id, params.id));
@@ -151,7 +153,7 @@ export const nodesRoutes = new Elysia()
       .innerJoin(tags, eq(nodeTags.tagId, tags.id))
       .where(eq(nodeTags.nodeId, params.id));
 
-    return {
+    return jsonSafe({
       node,
       tags: nodeTagsList,
       relationships: outgoing,
@@ -178,7 +180,9 @@ export const nodesRoutes = new Elysia()
           via: "mention" as const
         }))
       ]
-    };
+    });
+  }, {
+    response: NodeDetailResponse
   })
   .patch(
     "/nodes/:id",
@@ -208,19 +212,21 @@ export const nodesRoutes = new Elysia()
         .returning();
 
       await rebuildMentions(node.id, node.worldId, node.bodyMarkdown);
-      return node;
+      return jsonSafe(node);
     },
-    { body: t.Partial(nodeBody) }
+    { body: t.Partial(nodeBody), response: NodeResponse }
   )
   .delete("/nodes/:id", async ({ params }) => {
     await db.delete(nodes).where(eq(nodes.id, params.id));
     return { ok: true };
+  }, {
+    response: OkResponse
   })
   .get(
     "/worlds/:worldId/search",
     async ({ params, query }) => {
       const limit = Math.min(Number(query.limit) || 20, 100);
-      return db
+      return jsonSafe(await db
         .select()
         .from(nodes)
         .where(and(
@@ -237,13 +243,14 @@ export const nodesRoutes = new Elysia()
           sql`similarity(${nodes.name}, ${query.q ?? ""}) desc`,
           desc(nodes.updatedAt)
         )
-        .limit(limit);
+        .limit(limit));
     },
     {
       query: t.Object({
         q: t.Optional(t.String()),
         kind: t.Optional(t.String()),
         limit: t.Optional(t.String())
-      })
+      }),
+      response: t.Array(NodeResponse)
     }
   );

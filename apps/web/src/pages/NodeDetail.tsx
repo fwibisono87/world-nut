@@ -64,8 +64,8 @@ export function NodeDetail() {
       <section class="section">
         <h2>Attributes</h2>
         <AttributesPanel
-          kind={node.data?.node.kind ?? "note"}
-          attributes={node.data?.node.attributes ?? {}}
+          kind={(node.data?.node.kind ?? "note") as any}
+          attributes={(node.data?.node.attributes ?? {}) as Record<string, unknown>}
           worldId={worldId()}
         />
       </section>

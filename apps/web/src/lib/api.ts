@@ -1,69 +1,66 @@
+import { treaty } from "@elysiajs/eden";
+import type { App } from "@worldbuilder/api";
+
 const baseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:3000";
+const c = treaty<App>(baseUrl);
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${baseUrl}${path}`, {
-    ...init,
-    headers: {
-      "content-type": "application/json",
-      ...init?.headers
-    }
-  });
-
-  if (!response.ok) {
-    const body = await response.json().catch(() => ({}));
-    throw new Error(body.error ?? response.statusText);
+function unwrap<T>(result: { data: T | null; error: any }): T {
+  if (result.error) {
+    const msg = result.error?.value?.error ?? result.error?.message ?? "Request failed";
+    throw new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
   }
-
-  return response.json() as Promise<T>;
+  return result.data as T;
 }
 
 export const api = {
-  worlds: () => request<any[]>("/worlds/"),
-  createWorld: (body: Record<string, unknown>) => request<any>("/worlds/", { method: "POST", body: JSON.stringify(body) }),
-  world: (worldId: string) => request<any>(`/worlds/${worldId}`),
-  exportWorld: (worldId: string) => request<any>(`/worlds/${worldId}/export`),
-  importWorld: (body: Record<string, unknown>) => request<any>("/worlds/import", { method: "POST", body: JSON.stringify(body) }),
-  nodes: (worldId: string, query = "") => request<any[]>(`/worlds/${worldId}/nodes${query}`),
-  createNode: (worldId: string, body: Record<string, unknown>) =>
-    request<any>(`/worlds/${worldId}/nodes`, { method: "POST", body: JSON.stringify(body) }),
-  node: (nodeId: string) => request<any>(`/nodes/${nodeId}`),
-  updateNode: (nodeId: string, body: Record<string, unknown>) =>
-    request<any>(`/nodes/${nodeId}`, { method: "PATCH", body: JSON.stringify(body) }),
-  deleteNode: (nodeId: string) =>
-    request<{ ok: boolean }>(`/nodes/${nodeId}`, { method: "DELETE" }),
-  search: (worldId: string, q: string) => request<any[]>(`/worlds/${worldId}/search?q=${encodeURIComponent(q)}`),
-  relationTypes: (worldId: string) => request<any[]>(`/worlds/${worldId}/relation-types`),
-  createRelationType: (worldId: string, body: Record<string, unknown>) =>
-    request<any>(`/worlds/${worldId}/relation-types`, { method: "POST", body: JSON.stringify(body) }),
-  deleteRelationType: (id: string) =>
-    request<{ ok: boolean }>(`/relation-types/${id}`, { method: "DELETE" }),
-  relationships: (nodeId: string) => request<any[]>(`/nodes/${nodeId}/relationships`),
-  createRelationship: (body: Record<string, unknown>) =>
-    request<any>("/relationships", { method: "POST", body: JSON.stringify(body) }),
-  deleteRelationship: (id: string) =>
-    request<{ ok: boolean }>(`/relationships/${id}`, { method: "DELETE" }),
-  calendarSystems: (worldId: string) => request<any[]>(`/worlds/${worldId}/calendar-systems`),
-  createCalendarSystem: (worldId: string, body: Record<string, unknown>) =>
-    request<any>(`/worlds/${worldId}/calendar-systems`, { method: "POST", body: JSON.stringify(body) }),
-  timelines: (worldId: string) => request<any[]>(`/worlds/${worldId}/timelines`),
-  createTimeline: (worldId: string, body: Record<string, unknown>) =>
-    request<any>(`/worlds/${worldId}/timelines`, { method: "POST", body: JSON.stringify(body) }),
-  timelineView: (worldId: string, timelineIds: string[]) =>
-    request<any>(`/worlds/${worldId}/timeline-view?timelineIds=${timelineIds.join(",")}`),
-  createPlacement: (nodeId: string, body: Record<string, unknown>) =>
-    request<any>(`/nodes/${nodeId}/placements`, { method: "POST", body: JSON.stringify(body) }),
-  updatePlacement: (id: string, body: Record<string, unknown>) =>
-    request<any>(`/placements/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
-  deletePlacement: (id: string) =>
-    request<{ ok: boolean }>(`/placements/${id}`, { method: "DELETE" }),
-  graph: (worldId: string, query = "") =>
-    request<{ nodes: any[]; edges: any[] }>(`/worlds/${worldId}/graph${query}`),
-  tags: (worldId: string) => request<any[]>(`/worlds/${worldId}/tags`),
-  createTag: (worldId: string, body: Record<string, unknown>) =>
-    request<any>(`/worlds/${worldId}/tags`, { method: "POST", body: JSON.stringify(body) }),
-  deleteTag: (id: string) => request<{ ok: boolean }>(`/tags/${id}`, { method: "DELETE" }),
-  addNodeTag: (nodeId: string, tagId: string) =>
-    request<any>(`/nodes/${nodeId}/tags`, { method: "POST", body: JSON.stringify({ tagId }) }),
-  removeNodeTag: (nodeId: string, tagId: string) =>
-    request<{ ok: boolean }>(`/nodes/${nodeId}/tags/${tagId}`, { method: "DELETE" })
+  worlds: async () => unwrap(await c.worlds.get()),
+  createWorld: async (body: { name: string; summary?: string; bodyMarkdown?: string }) =>
+    unwrap(await c.worlds.post(body)),
+  world: async (worldId: string) => unwrap(await c.worlds({ worldId }).get()),
+  exportWorld: async (worldId: string) => unwrap(await c.worlds({ worldId }).export.get()),
+  importWorld: async (body: Record<string, unknown>) =>
+    unwrap(await c.worlds.import.post(body as any)),
+  nodes: async (worldId: string, query?: Record<string, string>) =>
+    unwrap(await c.worlds({ worldId }).nodes.get({ query: query ?? {} })),
+  createNode: async (worldId: string, body: Record<string, unknown>) =>
+    unwrap(await c.worlds({ worldId }).nodes.post(body as any)),
+  node: async (id: string) => unwrap(await c.nodes({ id }).get()),
+  updateNode: async (id: string, body: Record<string, unknown>) =>
+    unwrap(await c.nodes({ id }).patch(body as any)),
+  deleteNode: async (id: string) => unwrap(await c.nodes({ id }).delete()),
+  search: async (worldId: string, q: string) =>
+    unwrap(await c.worlds({ worldId }).search.get({ query: { q } })),
+  relationTypes: async (worldId: string) =>
+    unwrap(await c.worlds({ worldId })["relation-types"].get()),
+  createRelationType: async (worldId: string, body: Record<string, unknown>) =>
+    unwrap(await c.worlds({ worldId })["relation-types"].post(body as any)),
+  deleteRelationType: async (id: string) => unwrap(await c["relation-types"]({ id }).delete()),
+  relationships: async (id: string) => unwrap(await c.nodes({ id }).relationships.get()),
+  createRelationship: async (body: Record<string, unknown>) =>
+    unwrap(await c.relationships.post(body as any)),
+  deleteRelationship: async (id: string) => unwrap(await c.relationships({ id }).delete()),
+  calendarSystems: async (worldId: string) =>
+    unwrap(await c.worlds({ worldId })["calendar-systems"].get()),
+  createCalendarSystem: async (worldId: string, body: Record<string, unknown>) =>
+    unwrap(await c.worlds({ worldId })["calendar-systems"].post(body as any)),
+  timelines: async (worldId: string) => unwrap(await c.worlds({ worldId }).timelines.get()),
+  createTimeline: async (worldId: string, body: Record<string, unknown>) =>
+    unwrap(await c.worlds({ worldId }).timelines.post(body as any)),
+  timelineView: async (worldId: string, timelineIds: string[]) =>
+    unwrap(await c.worlds({ worldId })["timeline-view"].get({ query: { timelineIds: timelineIds.join(",") } })),
+  createPlacement: async (id: string, body: Record<string, unknown>) =>
+    unwrap(await c.nodes({ id }).placements.post(body as any)),
+  updatePlacement: async (id: string, body: Record<string, unknown>) =>
+    unwrap(await c.placements({ id }).patch(body as any)),
+  deletePlacement: async (id: string) => unwrap(await c.placements({ id }).delete()),
+  graph: async (worldId: string, query?: Record<string, string>) =>
+    unwrap(await c.worlds({ worldId }).graph.get({ query: query ?? {} })),
+  tags: async (worldId: string) => unwrap(await c.worlds({ worldId }).tags.get()),
+  createTag: async (worldId: string, body: Record<string, unknown>) =>
+    unwrap(await c.worlds({ worldId }).tags.post(body as any)),
+  deleteTag: async (id: string) => unwrap(await c.tags({ id }).delete()),
+  addNodeTag: async (id: string, tagId: string) =>
+    unwrap(await c.nodes({ id }).tags.post({ tagId })),
+  removeNodeTag: async (id: string, tagId: string) =>
+    unwrap(await c.nodes({ id }).tags({ tagId }).delete())
 };

@@ -12,11 +12,10 @@ export function NodesPage() {
   const [q, setQ] = createSignal(initialSearch ?? "");
   const [kind, setKind] = createSignal("");
   const query = () => {
-    const values = new URLSearchParams();
-    if (q()) values.set("q", q());
-    if (kind()) values.set("kind", kind());
-    const text = values.toString();
-    return text ? `?${text}` : "";
+    const values: Record<string, string> = {};
+    if (q()) values.q = q();
+    if (kind()) values.kind = kind();
+    return values;
   };
   const nodes = createQuery(() => ({ queryKey: ["nodes", worldId(), query()], queryFn: () => api.nodes(worldId(), query()) }));
 

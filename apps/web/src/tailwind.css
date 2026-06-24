@@ -1,0 +1,19 @@
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@theme {
+  --color-cds-background: var(--cds-background, #ffffff);
+  --color-cds-text-primary: var(--cds-text-primary, #161616);
+  --color-cds-text-secondary: var(--cds-text-secondary, #525252);
+  --color-cds-text-inverse: var(--cds-text-inverse, #ffffff);
+  --color-cds-layer-01: var(--cds-layer-01, #f4f4f4);
+  --color-cds-layer-02: var(--cds-layer-02, #ffffff);
+  --color-cds-layer-hover: var(--cds-layer-hover-01, #e8e8e8);
+  --color-cds-border-subtle: var(--cds-border-subtle-01, #e0e0e0);
+  --color-cds-border-strong: var(--cds-border-strong-01, #8d8d8d);
+  --color-cds-interactive: var(--cds-interactive, #0f62fe);
+  --color-cds-link-primary: var(--cds-link-primary, #0f62fe);
+  --color-cds-button-primary: var(--cds-button-primary, #0f62fe);
+  --color-cds-focus: var(--cds-focus, #0f62fe);
+  --color-cds-error: var(--cds-text-error, #da1e28);
+}

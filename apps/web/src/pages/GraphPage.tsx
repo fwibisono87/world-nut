@@ -18,13 +18,12 @@ export function GraphPage() {
   }));
 
   const graphQuery = () => {
-    const params = new URLSearchParams();
-    if (kind()) params.set("kind", kind());
-    if (relType()) params.set("relationType", relType());
-    if (includeMentions()) params.set("includeMentions", "true");
-    params.set("limit", "500");
-    const text = params.toString();
-    return text ? `?${text}` : "";
+    const values: Record<string, string> = {};
+    if (kind()) values.kind = kind();
+    if (relType()) values.relationType = relType();
+    if (includeMentions()) values.includeMentions = "true";
+    values.limit = "500";
+    return values;
   };
 
   const graph = createQuery(() => ({

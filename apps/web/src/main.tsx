@@ -8,6 +8,7 @@ import "@carbon/web-components/es/components/dropdown/index.js";
 import "@carbon/web-components/es/components/modal/index.js";
 import "@carbon/web-components/es/components/tag/index.js";
 import "@carbon/web-components/es/components/notification/index.js";
+import "./tailwind.css";
 import { Route, Router } from "@solidjs/router";
 import { QueryClient, QueryClientProvider } from "@tanstack/solid-query";
 import { render } from "solid-js/web";

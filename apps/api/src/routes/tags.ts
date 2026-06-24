@@ -1,13 +1,16 @@
 import { Elysia, t } from "elysia";
 import { and, eq } from "drizzle-orm";
+import { TagResponse } from "@worldbuilder/shared";
 import { db } from "../db/client";
 import { nodeTags, tags } from "../db/schema";
 import { notFound } from "../services/http";
+import { jsonSafe } from "../services/serialize";
 
 export const tagRoutes = new Elysia()
   .get("/worlds/:worldId/tags", async ({ params }) =>
-    db.select().from(tags).where(eq(tags.worldId, params.worldId))
-  )
+    jsonSafe(await db.select().from(tags).where(eq(tags.worldId, params.worldId))), {
+    response: t.Array(TagResponse)
+  })
   .post(
     "/worlds/:worldId/tags",
     async ({ params, body }) => {
@@ -40,9 +43,9 @@ export const tagRoutes = new Elysia()
     return { ok: true };
   })
   .post(
-    "/nodes/:nodeId/tags",
+    "/nodes/:id/tags",
     async ({ params, body }) => {
-      await db.insert(nodeTags).values({ nodeId: params.nodeId, tagId: body.tagId }).onConflictDoNothing();
+      await db.insert(nodeTags).values({ nodeId: params.id, tagId: body.tagId }).onConflictDoNothing();
       return { ok: true };
     },
     {
@@ -51,7 +54,7 @@ export const tagRoutes = new Elysia()
       })
     }
   )
-  .delete("/nodes/:nodeId/tags/:tagId", async ({ params }) => {
-    await db.delete(nodeTags).where(and(eq(nodeTags.nodeId, params.nodeId), eq(nodeTags.tagId, params.tagId)));
+  .delete("/nodes/:id/tags/:tagId", async ({ params }) => {
+    await db.delete(nodeTags).where(and(eq(nodeTags.nodeId, params.id), eq(nodeTags.tagId, params.tagId)));
     return { ok: true };
   });

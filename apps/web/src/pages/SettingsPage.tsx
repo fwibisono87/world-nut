@@ -180,7 +180,7 @@ function ExportImportSection(props: { worldId: string }) {
     try {
       const text = await file.text();
       const bundle = JSON.parse(text);
-      const world = await api.importWorld(bundle);
+      const world = await api.importWorld(bundle) as any;
       window.location.href = `/w/${world.id}`;
     } catch (err) {
       setImportError(String(err));

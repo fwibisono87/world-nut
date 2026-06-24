@@ -1,13 +1,16 @@
 import { Elysia, t } from "elysia";
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
+import { RelationTypeResponse, RelationshipResponse, GraphResponse, OkResponse } from "@worldbuilder/shared";
 import { db } from "../db/client";
 import { mentions, nodes, relationships, relationTypes } from "../db/schema";
 import { badRequest, notFound } from "../services/http";
+import { jsonSafe } from "../services/serialize";
 
 export const relationshipRoutes = new Elysia()
   .get("/worlds/:worldId/relation-types", async ({ params }) =>
-    db.select().from(relationTypes).where(or(eq(relationTypes.worldId, params.worldId), isNull(relationTypes.worldId)))
-  )
+    jsonSafe(await db.select().from(relationTypes).where(or(eq(relationTypes.worldId, params.worldId), isNull(relationTypes.worldId)))), {
+    response: t.Array(RelationTypeResponse)
+  })
   .post(
     "/worlds/:worldId/relation-types",
     async ({ params, body }) => {
@@ -53,6 +56,8 @@ export const relationshipRoutes = new Elysia()
   .delete("/relation-types/:id", async ({ params }) => {
     await db.delete(relationTypes).where(eq(relationTypes.id, params.id));
     return { ok: true };
+  }, {
+    response: OkResponse
   })
   .post(
     "/relationships",
@@ -72,7 +77,7 @@ export const relationshipRoutes = new Elysia()
         .onConflictDoNothing()
         .returning();
 
-      return relationship;
+      return jsonSafe(relationship);
     },
     {
       body: t.Object({
@@ -80,12 +85,15 @@ export const relationshipRoutes = new Elysia()
         targetNodeId: t.String({ format: "uuid" }),
         relationTypeId: t.String({ format: "uuid" }),
         note: t.Optional(t.Nullable(t.String()))
-      })
+      }),
+      response: RelationshipResponse
     }
   )
   .delete("/relationships/:id", async ({ params }) => {
     await db.delete(relationships).where(eq(relationships.id, params.id));
     return { ok: true };
+  }, {
+    response: OkResponse
   })
   .get("/nodes/:id/relationships", async ({ params }) =>
     db
@@ -187,7 +195,7 @@ export const relationshipRoutes = new Elysia()
         }
       }
 
-      return { nodes: graphNodes, edges };
+      return jsonSafe({ nodes: graphNodes, edges });
     },
     {
       query: t.Object({
@@ -195,6 +203,7 @@ export const relationshipRoutes = new Elysia()
         relationType: t.Optional(t.String()),
         includeMentions: t.Optional(t.String()),
         limit: t.Optional(t.String())
-      })
+      }),
+      response: GraphResponse
     }
   );
