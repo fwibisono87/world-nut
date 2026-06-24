@@ -2,6 +2,7 @@ import { useNavigate, useParams } from "@solidjs/router";
 import { createMutation, createQuery, useQueryClient } from "@tanstack/solid-query";
 import { For, Show, createEffect, createSignal } from "solid-js";
 import { nodeKinds } from "@worldbuilder/shared";
+import { TipTapEditor } from "../components/TipTapEditor";
 import { api } from "../lib/api";
 
 export function NodeEditor() {
@@ -50,6 +51,8 @@ export function NodeEditor() {
     }
   }));
 
+  const searchNodes = (query: string) => api.search(worldId(), query);
+
   return (
     <div class="page">
       <header class="page-header">
@@ -84,8 +87,18 @@ export function NodeEditor() {
           <input id="node-summary" value={summary()} onInput={(event) => setSummary(event.currentTarget.value)} />
         </div>
         <div class="field">
-          <label for="node-body">Body markdown</label>
-          <textarea id="node-body" value={bodyMarkdown()} onInput={(event) => setBodyMarkdown(event.currentTarget.value)} />
+          <label>Body</label>
+          <TipTapEditor
+            value={bodyMarkdown()}
+            onChange={setBodyMarkdown}
+            searchFn={searchNodes}
+            onCreateNode={async (newName) => {
+              const node = await api.createNode(worldId(), { kind: "note", name: newName });
+              client.invalidateQueries({ queryKey: ["nodes", worldId()] });
+              return { id: node.id, name: node.name, slug: node.slug, kind: node.kind };
+            }}
+            placeholder="Write here… use [[ to link nodes"
+          />
         </div>
         <div class="field">
           <label for="node-attributes">Attributes JSON</label>
