@@ -22,15 +22,19 @@ export function AttributesPanel(props: AttributesPanelProps) {
         <For each={specs().filter((s) => props.attributes[s.key] != null)}>
           {(spec) => (
             <div style={{ display: "grid", gap: "0.125rem" }}>
-              <dt style={{ "font-size": "0.75rem", "font-weight": "600", color: "var(--cds-text-secondary,#525252)", "text-transform": "uppercase", "letter-spacing": "0.16px" }}>
+              <dt
+                style={{
+                  "font-size": "0.75rem",
+                  "font-weight": "600",
+                  color: "var(--cds-text-secondary,#525252)",
+                  "text-transform": "uppercase",
+                  "letter-spacing": "0.16px",
+                }}
+              >
                 {spec.label}
               </dt>
               <dd style={{ margin: "0" }}>
-                <AttributeValue
-                  type={spec.type}
-                  value={props.attributes[spec.key]}
-                  worldId={props.worldId}
-                />
+                <AttributeValue type={spec.type} value={props.attributes[spec.key]} worldId={props.worldId} />
               </dd>
             </div>
           )}
@@ -39,7 +43,15 @@ export function AttributesPanel(props: AttributesPanelProps) {
           <For each={extraKeys()}>
             {(key) => (
               <div style={{ display: "grid", gap: "0.125rem" }}>
-                <dt style={{ "font-size": "0.75rem", "font-weight": "600", color: "var(--cds-text-secondary,#525252)", "text-transform": "uppercase", "letter-spacing": "0.16px" }}>
+                <dt
+                  style={{
+                    "font-size": "0.75rem",
+                    "font-weight": "600",
+                    color: "var(--cds-text-secondary,#525252)",
+                    "text-transform": "uppercase",
+                    "letter-spacing": "0.16px",
+                  }}
+                >
                   {key}
                 </dt>
                 <dd style={{ margin: "0" }}>
@@ -58,16 +70,17 @@ function AttributeValue(props: { type: string; value: unknown; worldId: string }
   if (props.type === "stringArray" && Array.isArray(props.value)) {
     return (
       <ul style={{ margin: "0", padding: "0 0 0 1.25rem", "list-style": "disc" }}>
-        <For each={props.value as string[]}>
-          {(item) => <li>{item}</li>}
-        </For>
+        <For each={props.value as string[]}>{(item) => <li>{item}</li>}</For>
       </ul>
     );
   }
 
   if (props.type === "nodeRef" && typeof props.value === "string") {
     return (
-      <A href={`/w/${props.worldId}/nodes/${props.value}`} style={{ "font-family": "IBM Plex Mono, monospace", "font-size": "0.8125rem" }}>
+      <A
+        href={`/w/${props.worldId}/nodes/${props.value}`}
+        style={{ "font-family": "IBM Plex Mono, monospace", "font-size": "0.8125rem" }}
+      >
         {props.value}
       </A>
     );

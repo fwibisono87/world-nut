@@ -17,7 +17,10 @@ export function NodesPage() {
     if (kind()) values.kind = kind();
     return values;
   };
-  const nodes = createQuery(() => ({ queryKey: ["nodes", worldId(), query()], queryFn: () => api.nodes(worldId(), query()) }));
+  const nodes = createQuery(() => ({
+    queryKey: ["nodes", worldId(), query()],
+    queryFn: () => api.nodes(worldId(), query()),
+  }));
 
   return (
     <div class="page">
@@ -27,12 +30,24 @@ export function NodesPage() {
           <h1>Nodes</h1>
           <p class="page-description">Browse characters, places, events, notes, and other world facts.</p>
         </div>
-        <A class="button" href={`/w/${worldId()}/nodes/new`}>New node</A>
+        <div style={{ display: "flex", gap: "0.5rem" }}>
+          <A class="button" href={`/w/${worldId()}/nodes/new`}>
+            New node
+          </A>
+          <A class="button" href={`/w/${worldId()}/extract`}>
+            Extract from prose
+          </A>
+        </div>
       </header>
       <div class="toolbar-panel">
         <div class="field">
           <label for="node-search">Search</label>
-          <input id="node-search" placeholder="Search nodes" value={q()} onInput={(event) => setQ(event.currentTarget.value)} />
+          <input
+            id="node-search"
+            placeholder="Search nodes"
+            value={q()}
+            onInput={(event) => setQ(event.currentTarget.value)}
+          />
         </div>
         <div class="field">
           <label for="node-kind-filter">Kind</label>

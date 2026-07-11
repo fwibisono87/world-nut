@@ -1,4 +1,4 @@
-import { Node, mergeAttributes } from "@tiptap/core";
+import { Node, mergeAttributes, InputRule } from "@tiptap/core";
 import { Suggestion, type SuggestionOptions } from "@tiptap/suggestion";
 
 export interface WikiLinkOptions {
@@ -27,15 +27,15 @@ export const WikiLink = Node.create<WikiLinkOptions>({
         char: "[[",
         allowSpaces: true,
         items: () => [],
-        render: () => ({ onStart: () => {}, onUpdate: () => {}, onKeyDown: () => false, onExit: () => {} })
-      }
+        render: () => ({ onStart: () => {}, onUpdate: () => {}, onKeyDown: () => false, onExit: () => {} }),
+      },
     };
   },
 
   addAttributes() {
     return {
       target: { default: null },
-      display: { default: null }
+      display: { default: null },
     };
   },
 
@@ -47,7 +47,7 @@ export const WikiLink = Node.create<WikiLinkOptions>({
     return [
       "span",
       mergeAttributes(this.options.HTMLAttributes, { "data-wiki-link": "" }, HTMLAttributes),
-      HTMLAttributes.display ?? HTMLAttributes.target
+      HTMLAttributes.display ?? HTMLAttributes.target,
     ];
   },
 
@@ -56,7 +56,7 @@ export const WikiLink = Node.create<WikiLinkOptions>({
       setWikiLink:
         (target: string, display?: string) =>
         ({ commands }) =>
-          commands.insertContent({ type: this.name, attrs: { target, display: display ?? target } })
+          commands.insertContent({ type: this.name, attrs: { target, display: display ?? target } }),
     };
   },
 
@@ -85,9 +85,9 @@ export const WikiLink = Node.create<WikiLinkOptions>({
       return {
         type: "wikiLink",
         raw: match[0],
-        text: match[1]
+        text: match[1],
       } as any;
-    }
+    },
   },
 
   parseMarkdown(token: { text?: string }) {
@@ -105,12 +105,29 @@ export const WikiLink = Node.create<WikiLinkOptions>({
     return `[[${target}${display !== target ? `|${display}` : ""}]]`;
   },
 
+  addInputRules() {
+    const type = this.type;
+    return [
+      new InputRule({
+        find: /\[\[([^\]]+)\]\]$/,
+        handler: ({ range, match, chain }) => {
+          const raw = match[1] ?? "";
+          const pipe = raw.indexOf("|");
+          const target = (pipe >= 0 ? raw.slice(0, pipe) : raw).trim();
+          const display = (pipe >= 0 ? raw.slice(pipe + 1) : raw).trim();
+          if (!target) return;
+          chain().deleteRange(range).insertContent({ type: type.name, attrs: { target, display } }).run();
+        },
+      }),
+    ];
+  },
+
   addProseMirrorPlugins() {
     return [
       Suggestion({
         editor: this.editor,
-        ...this.options.suggestion
-      })
+        ...this.options.suggestion,
+      }),
     ];
-  }
+  },
 });

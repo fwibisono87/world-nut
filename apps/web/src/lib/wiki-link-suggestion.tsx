@@ -4,7 +4,7 @@ type SearchItem = { id: string; name: string; slug: string; kind: string };
 
 export function createWikiLinkSuggestion(
   searchFn: (query: string) => Promise<SearchItem[]>,
-  onCreateNode?: (name: string) => Promise<SearchItem | null>
+  onCreateNode?: (name: string) => Promise<SearchItem | null>,
 ): Omit<SuggestionOptions<SearchItem>, "editor"> {
   return {
     char: "[[",
@@ -21,12 +21,7 @@ export function createWikiLinkSuggestion(
     },
 
     command: ({ editor, range, props: item }) => {
-      editor
-        .chain()
-        .focus()
-        .deleteRange(range)
-        .setWikiLink(item.slug, item.name)
-        .run();
+      editor.chain().focus().deleteRange(range).setWikiLink(item.slug, item.name).run();
     },
 
     render: () => {
@@ -117,7 +112,7 @@ export function createWikiLinkSuggestion(
 
         onExit: () => {
           destroyPopup();
-        }
+        },
       };
 
       async function handleCreate() {
@@ -215,6 +210,6 @@ export function createWikiLinkSuggestion(
             i === selectedIndex ? "var(--cds-layer-hover-01,#e8e8e8)" : "transparent";
         });
       }
-    }
+    },
   };
 }

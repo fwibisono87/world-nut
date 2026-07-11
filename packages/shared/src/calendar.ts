@@ -97,7 +97,7 @@ function gregorianSort(native: GregorianNativeDate, precision: Precision): SortR
   if (precision === "month") {
     return {
       start: dateOrdinal(native.year, month, 1),
-      end: dateOrdinal(native.year, month, daysInMonth(native.year, month))
+      end: dateOrdinal(native.year, month, daysInMonth(native.year, month)),
     };
   }
 
@@ -117,7 +117,7 @@ function formatGregorian(native: GregorianNativeDate, precision: Precision): str
 
   const month = native.month ?? 1;
   const monthName = new Intl.DateTimeFormat("en", { month: "long", timeZone: "UTC" }).format(
-    new Date(Date.UTC(2000, month - 1, 1))
+    new Date(Date.UTC(2000, month - 1, 1)),
   );
 
   if (precision === "month") return `${monthName} ${native.year}`;

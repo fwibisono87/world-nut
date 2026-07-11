@@ -6,34 +6,35 @@ import { uniqueWorldSlug } from "./slug";
 
 export async function createWorld(input: { name: string; summary?: string; bodyMarkdown?: string }) {
   const slug = await uniqueWorldSlug(input.name);
+  return db.transaction(async (tx) => {
+    const [world] = await tx
+      .insert(worlds)
+      .values({
+        name: input.name,
+        slug,
+        summary: input.summary,
+        bodyMarkdown: input.bodyMarkdown,
+      })
+      .returning();
 
-  const [world] = await db
-    .insert(worlds)
-    .values({
-      name: input.name,
-      slug,
-      summary: input.summary,
-      bodyMarkdown: input.bodyMarkdown
-    })
-    .returning();
+    const [calendar] = await tx
+      .insert(calendarSystems)
+      .values({
+        worldId: world.id,
+        name: "Gregorian",
+        kind: "gregorian",
+        config: {},
+      })
+      .returning();
 
-  const [calendar] = await db
-    .insert(calendarSystems)
-    .values({
-      worldId: world.id,
-      name: "Gregorian",
-      kind: "gregorian",
-      config: {}
-    })
-    .returning();
+    const [updated] = await tx
+      .update(worlds)
+      .set({ defaultCalendarSystemId: calendar.id, updatedAt: new Date() })
+      .where(eq(worlds.id, world.id))
+      .returning();
 
-  const [updated] = await db
-    .update(worlds)
-    .set({ defaultCalendarSystemId: calendar.id, updatedAt: new Date() })
-    .where(eq(worlds.id, world.id))
-    .returning();
-
-  return updated;
+    return updated;
+  });
 }
 
 export async function getWorld(worldId: string) {

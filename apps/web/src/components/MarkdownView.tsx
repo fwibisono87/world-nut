@@ -1,3 +1,5 @@
+import DOMPurify from "dompurify";
+import { marked } from "marked";
 import { extractWikiLinks } from "@worldbuilder/shared";
 
 interface ResolvedLink {
@@ -8,48 +10,26 @@ interface ResolvedLink {
   node: { id: string; name: string; slug: string } | null;
 }
 
-export function MarkdownView(props: {
-  markdown?: string | null;
-  worldId: string;
-  mentionsResolved?: ResolvedLink[];
-}) {
-  const html = () => renderLinks(props.markdown ?? "", props.worldId, props.mentionsResolved);
+export function MarkdownView(props: { markdown?: string | null; worldId: string; mentionsResolved?: ResolvedLink[] }) {
+  const html = () => renderMarkdown(props.markdown ?? "", props.worldId, props.mentionsResolved);
   return <div class="prose" innerHTML={html()} />;
 }
 
-function escapeHtml(input: string) {
-  return input
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
+function escapeMarkdownLabel(value: string) {
+  return value.replaceAll("\\", "\\\\").replaceAll("[", "\\[").replaceAll("]", "\\]");
 }
 
-function renderLinks(markdown: string, worldId: string, resolved?: ResolvedLink[]) {
-  let escaped = escapeHtml(markdown);
-
-  const resolvedMap = new Map<string, ResolvedLink>();
-  if (resolved) {
-    for (const r of resolved) {
-      resolvedMap.set(r.raw, r);
-    }
-  }
-
+export function renderMarkdown(markdown: string, worldId: string, resolved: ResolvedLink[] = []) {
+  const resolvedMap = new Map(resolved.map((link) => [link.raw, link]));
+  let withLinks = markdown;
   for (const link of extractWikiLinks(markdown)) {
-    const r = resolvedMap.get(link.raw);
-    let replacement: string;
-
-    if (r?.node) {
-      replacement = `<a href="/w/${worldId}/nodes/${r.node.id}">${escapeHtml(link.display)}</a>`;
-    } else {
-      replacement = `<a href="/w/${worldId}/nodes?search=${encodeURIComponent(link.target)}" style="color:var(--cds-text-error,#da1e28);text-decoration:underline;text-decoration-style:dotted;" title="Unresolved link — click to search">${escapeHtml(link.display)}</a>`;
-    }
-
-    escaped = escaped.replaceAll(escapeHtml(link.raw), replacement);
+    const match = resolvedMap.get(link.raw);
+    const href = match?.node
+      ? `/w/${encodeURIComponent(worldId)}/nodes/${encodeURIComponent(match.node.id)}`
+      : `/w/${encodeURIComponent(worldId)}/nodes?search=${encodeURIComponent(link.target)}`;
+    const title = match?.node ? "" : ' "Unresolved wiki link"';
+    withLinks = withLinks.replaceAll(link.raw, `[${escapeMarkdownLabel(link.display)}](${href}${title})`);
   }
-
-  return escaped
-    .split(/\n{2,}/)
-    .map((paragraph) => `<p>${paragraph.replaceAll("\n", "<br>")}</p>`)
-    .join("");
+  const rendered = marked.parse(withLinks, { async: false }) as string;
+  return DOMPurify.sanitize(rendered, { USE_PROFILES: { html: true } });
 }

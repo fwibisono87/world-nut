@@ -11,11 +11,11 @@ export function QuickJump() {
   const [selectedIndex, setSelectedIndex] = createSignal(0);
 
   const [results] = createResource(
-    () => open() ? { q: query(), wid: worldId() } : null,
+    () => (open() ? { q: query(), wid: worldId() } : null),
     async (key) => {
       if (!key.wid || !key.q || key.q.length < 1) return [];
       return api.search(key.wid, key.q);
-    }
+    },
   );
 
   function handleKeyDown(e: KeyboardEvent) {
@@ -65,7 +65,7 @@ export function QuickJump() {
           display: "flex",
           "align-items": "flex-start",
           "justify-content": "center",
-          "padding-top": "20vh"
+          "padding-top": "20vh",
         }}
         onClick={(e) => {
           if (e.target === e.currentTarget) setOpen(false);
@@ -77,7 +77,7 @@ export function QuickJump() {
             "max-width": "90vw",
             background: "var(--cds-layer-01, #f4f4f4)",
             border: "1px solid var(--cds-border-subtle-01, #e0e0e0)",
-            "box-shadow": "0 8px 24px rgba(0,0,0,0.2)"
+            "box-shadow": "0 8px 24px rgba(0,0,0,0.2)",
           }}
         >
           <input
@@ -87,6 +87,7 @@ export function QuickJump() {
               setSelectedIndex(0);
             }}
             placeholder="Jump to node…"
+            aria-label="Jump to node"
             autofocus
             style={{
               width: "100%",
@@ -96,7 +97,7 @@ export function QuickJump() {
               "border-bottom": "1px solid var(--cds-border-subtle-01, #e0e0e0)",
               background: "transparent",
               "font-size": "1rem",
-              outline: "none"
+              outline: "none",
             }}
           />
           <div style={{ "max-height": "20rem", overflow: "auto" }}>
@@ -119,10 +120,16 @@ export function QuickJump() {
                       cursor: "pointer",
                       "text-align": "left",
                       font: "inherit",
-                      "font-size": "0.875rem"
+                      "font-size": "0.875rem",
                     }}
                   >
-                    <small style={{ color: "var(--cds-text-secondary,#525252)", "font-size": "0.75rem", "min-width": "4rem" }}>
+                    <small
+                      style={{
+                        color: "var(--cds-text-secondary,#525252)",
+                        "font-size": "0.75rem",
+                        "min-width": "4rem",
+                      }}
+                    >
                       {node.kind}
                     </small>
                     <span>{node.name}</span>
@@ -141,7 +148,7 @@ export function QuickJump() {
               padding: "0.375rem 1rem",
               "border-top": "1px solid var(--cds-border-subtle-01, #e0e0e0)",
               "font-size": "0.6875rem",
-              color: "var(--cds-text-secondary,#525252)"
+              color: "var(--cds-text-secondary,#525252)",
             }}
           >
             ↑↓ navigate · Enter open · Esc close

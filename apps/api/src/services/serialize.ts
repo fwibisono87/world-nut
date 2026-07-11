@@ -8,6 +8,6 @@ type JsonSafe<T> = T extends Date | bigint
 
 export function jsonSafe<T>(value: T): JsonSafe<T> {
   return JSON.parse(
-    JSON.stringify(value, (_key, item) => (typeof item === "bigint" ? item.toString() : item))
+    JSON.stringify(value, (_key, item) => (typeof item === "bigint" ? item.toString() : item)),
   ) as JsonSafe<T>;
 }

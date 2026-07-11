@@ -1,4 +1,4 @@
-import { createSignal, createEffect, For, Show, createMemo } from "solid-js";
+import { createSignal, createEffect, For, Show, createMemo, onMount, onCleanup } from "solid-js";
 import { toSortKey, type CalendarSystem } from "@worldbuilder/shared";
 
 interface Placement {
@@ -60,10 +60,14 @@ export function TimelineCanvas(props: TimelineCanvasProps) {
     setViewEnd(max + pad);
   });
 
-  const width = () => {
-    const rect = containerRef?.getBoundingClientRect();
-    return rect?.width ?? 960;
-  };
+  const [width, setWidth] = createSignal(0);
+  onMount(() => {
+    const measure = () => setWidth(containerRef?.getBoundingClientRect().width ?? 0);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(containerRef);
+    onCleanup(() => ro.disconnect());
+  });
   const height = 360;
   const axisY = height - 40;
   const margin = { left: 20, right: 20 };
@@ -141,6 +145,7 @@ export function TimelineCanvas(props: TimelineCanvasProps) {
   }
 
   const axisTicks = createMemo(() => {
+    if (props.placements.length === 0) return [];
     const vs = viewStart();
     const ve = viewEnd();
     const range = ve - vs;
@@ -181,7 +186,7 @@ export function TimelineCanvas(props: TimelineCanvasProps) {
         border: "1px solid var(--cds-border-subtle-01, #e0e0e0)",
         background: "var(--cds-layer-01, #f4f4f4)",
         overflow: "hidden",
-        cursor: isDragging() ? "grabbing" : "grab"
+        cursor: isDragging() ? "grabbing" : "grab",
       }}
       onWheel={handleWheel}
       onMouseDown={handleMouseDown}
@@ -190,120 +195,143 @@ export function TimelineCanvas(props: TimelineCanvasProps) {
       onMouseLeave={handleMouseUp}
     >
       <svg width="100%" height={height} style={{ "user-select": "none" }}>
-        <For each={eraBands()}>
-          {(era) => {
-            const x1 = xScale(era.sortStart);
-            const x2 = xScale(era.sortEnd);
-            if (x2 < 0 || x1 > width()) return null;
-            return (
-              <g>
-                <rect
-                  x={Math.max(0, x1)}
-                  y={0}
-                  width={Math.min(x2, width()) - Math.max(0, x1)}
-                  height={height}
-                  fill="var(--cds-layer-02, #ffffff)"
-                  opacity="0.5"
-                />
-                <text
-                  x={Math.max(0, x1) + 4}
-                  y={16}
-                  font-size="10"
-                  fill="var(--cds-text-secondary, #525252)"
-                  style={{ "pointer-events": "none" }}
-                >
-                  {era.name}
-                </text>
-              </g>
-            );
-          }}
-        </For>
-
-        <line x1={margin.left} y1={axisY} x2={width() - margin.right} y2={axisY} stroke="var(--cds-border-strong-01, #8d8d8d)" stroke-width="1" />
-
-        <For each={axisTicks()}>
-          {(tick) => {
-            const x = xScale(tick);
-            return (
-              <g>
-                <line x1={x} y1={axisY} x2={x} y2={axisY + 6} stroke="var(--cds-border-strong-01, #8d8d8d)" stroke-width="1" />
-                <text x={x} y={axisY + 20} text-anchor="middle" font-size="11" fill="var(--cds-text-secondary, #525252)" font-family="IBM Plex Mono, monospace">
-                  {formatTickLabel(tick, props.calendarSystem)}
-                </text>
-              </g>
-            );
-          }}
-        </For>
-
-        <For each={props.placements}>
-          {(placement) => {
-            const start = xScale(Number(placement.sortStart));
-            const end = placement.sortEnd ? xScale(Number(placement.sortEnd)) : start;
-            const isSpan = end > start + 1;
-            const y = laneY(placement.timelineId);
-            const color = timelineColor(placement.timelineId);
-            const isEra = placement.node.kind === "era";
-
-            if (start > width() + 50 || end < -50) return null;
-
-            return (
-              <g>
-                {isEra && isSpan ? (
+        <Show when={width() > 0}>
+          <For each={eraBands()}>
+            {(era) => {
+              const x1 = xScale(era.sortStart);
+              const x2 = xScale(era.sortEnd);
+              if (x2 < 0 || x1 > width()) return null;
+              return (
+                <g>
                   <rect
-                    x={start}
-                    y={20}
-                    width={Math.max(end - start, 2)}
-                    height={height - 60}
-                    fill={color}
-                    opacity="0.1"
+                    x={Math.max(0, x1)}
+                    y={0}
+                    width={Math.min(x2, width()) - Math.max(0, x1)}
+                    height={height}
+                    fill="var(--cds-layer-02, #ffffff)"
+                    opacity="0.5"
                   />
-                ) : isSpan ? (
-                  <rect
-                    x={start}
-                    y={y - 8}
-                    width={Math.max(end - start, 3)}
-                    height="16"
-                    fill={color}
-                    opacity="0.7"
-                    rx="2"
-                    onMouseEnter={(e) => {
-                      setHovered(placement);
-                      setTooltipPos({ x: e.clientX, y: e.clientY });
-                    }}
-                    onMouseLeave={() => setHovered(null)}
-                    onClick={(e) => handleClick(e, placement)}
-                    style={{ cursor: "pointer" }}
+                  <text
+                    x={Math.max(0, x1) + 4}
+                    y={16}
+                    font-size="10"
+                    fill="var(--cds-text-secondary, #525252)"
+                    style={{ "pointer-events": "none" }}
+                  >
+                    {era.name}
+                  </text>
+                </g>
+              );
+            }}
+          </For>
+
+          <line
+            x1={margin.left}
+            y1={axisY}
+            x2={width() - margin.right}
+            y2={axisY}
+            stroke="var(--cds-border-strong-01, #8d8d8d)"
+            stroke-width="1"
+          />
+
+          <For each={axisTicks()}>
+            {(tick) => {
+              const x = xScale(tick);
+              return (
+                <g>
+                  <line
+                    x1={x}
+                    y1={axisY}
+                    x2={x}
+                    y2={axisY + 6}
+                    stroke="var(--cds-border-strong-01, #8d8d8d)"
+                    stroke-width="1"
                   />
-                ) : (
-                  <circle
-                    cx={start}
-                    cy={y}
-                    r="6"
-                    fill={color}
-                    onMouseEnter={(e) => {
-                      setHovered(placement);
-                      setTooltipPos({ x: e.clientX, y: e.clientY });
-                    }}
-                    onMouseLeave={() => setHovered(null)}
-                    onClick={(e) => handleClick(e, placement)}
-                    style={{ cursor: "pointer" }}
-                  />
-                )}
-                <line x1={start} y1={y} x2={start} y2={axisY} stroke={color} stroke-opacity="0.2" stroke-width="1" />
-                <text
-                  x={isSpan ? (start + end) / 2 : start + 10}
-                  y={y - 12}
-                  text-anchor={isSpan ? "middle" : "start"}
-                  font-size="11"
-                  fill="var(--cds-text-primary, #161616)"
-                  style={{ "pointer-events": "none" }}
-                >
-                  {placement.node.name}
-                </text>
-              </g>
-            );
-          }}
-        </For>
+                  <text
+                    x={x}
+                    y={axisY + 20}
+                    text-anchor="middle"
+                    font-size="11"
+                    fill="var(--cds-text-secondary, #525252)"
+                    font-family="IBM Plex Mono, monospace"
+                  >
+                    {formatTickLabel(tick, props.calendarSystem)}
+                  </text>
+                </g>
+              );
+            }}
+          </For>
+
+          <For each={props.placements}>
+            {(placement) => {
+              const start = xScale(Number(placement.sortStart));
+              const end = placement.sortEnd ? xScale(Number(placement.sortEnd)) : start;
+              const isSpan = end > start + 1;
+              const y = laneY(placement.timelineId);
+              const color = timelineColor(placement.timelineId);
+              const isEra = placement.node.kind === "era";
+
+              if (start > width() + 50 || end < -50) return null;
+
+              return (
+                <g>
+                  {isEra && isSpan ? (
+                    <rect
+                      x={start}
+                      y={20}
+                      width={Math.max(end - start, 2)}
+                      height={height - 60}
+                      fill={color}
+                      opacity="0.1"
+                    />
+                  ) : isSpan ? (
+                    <rect
+                      x={start}
+                      y={y - 8}
+                      width={Math.max(end - start, 3)}
+                      height="16"
+                      fill={color}
+                      opacity="0.7"
+                      rx="2"
+                      onMouseEnter={(e) => {
+                        setHovered(placement);
+                        setTooltipPos({ x: e.clientX, y: e.clientY });
+                      }}
+                      onMouseLeave={() => setHovered(null)}
+                      onClick={(e) => handleClick(e, placement)}
+                      style={{ cursor: "pointer" }}
+                    />
+                  ) : (
+                    <circle
+                      cx={start}
+                      cy={y}
+                      r="6"
+                      fill={color}
+                      onMouseEnter={(e) => {
+                        setHovered(placement);
+                        setTooltipPos({ x: e.clientX, y: e.clientY });
+                      }}
+                      onMouseLeave={() => setHovered(null)}
+                      onClick={(e) => handleClick(e, placement)}
+                      style={{ cursor: "pointer" }}
+                    />
+                  )}
+                  <line x1={start} y1={y} x2={start} y2={axisY} stroke={color} stroke-opacity="0.2" stroke-width="1" />
+                  <text
+                    x={isSpan ? (start + end) / 2 : start + 10}
+                    y={y - 12}
+                    text-anchor={isSpan ? "middle" : "start"}
+                    font-size="11"
+                    fill="var(--cds-text-primary, #161616)"
+                    style={{ "pointer-events": "none" }}
+                  >
+                    {placement.node.name}
+                  </text>
+                </g>
+              );
+            }}
+          </For>
+        </Show>
       </svg>
 
       <Show when={hovered()}>
@@ -318,12 +346,14 @@ export function TimelineCanvas(props: TimelineCanvasProps) {
             padding: "0.5rem 0.75rem",
             "font-size": "0.8125rem",
             "pointer-events": "none",
-            "max-width": "20rem"
+            "max-width": "20rem",
           }}
         >
           <div style={{ "font-weight": "600" }}>{hovered()!.node.name}</div>
           <div style={{ color: "var(--cds-text-secondary, #525252)" }}>{hovered()!.formattedDate}</div>
-          <div style={{ color: "var(--cds-text-secondary, #525252)", "font-size": "0.75rem" }}>{hovered()!.node.kind}</div>
+          <div style={{ color: "var(--cds-text-secondary, #525252)", "font-size": "0.75rem" }}>
+            {hovered()!.node.kind}
+          </div>
         </div>
       </Show>
 
@@ -335,7 +365,7 @@ export function TimelineCanvas(props: TimelineCanvasProps) {
           display: "flex",
           gap: "0.25rem",
           "font-size": "0.75rem",
-          color: "var(--cds-text-secondary, #525252)"
+          color: "var(--cds-text-secondary, #525252)",
         }}
       >
         Scroll to zoom · Drag to pan · Click node to open

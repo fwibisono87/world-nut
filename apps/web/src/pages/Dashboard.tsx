@@ -6,7 +6,10 @@ export function Dashboard() {
   const params = useParams();
   const worldId = () => params.worldId!;
   const world = createQuery(() => ({ queryKey: ["world", worldId()], queryFn: () => api.world(worldId()) }));
-  const nodes = createQuery(() => ({ queryKey: ["nodes", worldId()], queryFn: () => api.nodes(worldId(), { limit: "8" }) }));
+  const nodes = createQuery(() => ({
+    queryKey: ["nodes", worldId()],
+    queryFn: () => api.nodes(worldId(), { limit: "8" }),
+  }));
 
   return (
     <div class="page">
@@ -14,11 +17,17 @@ export function Dashboard() {
         <div>
           <div class="page-kicker">World</div>
           <h1>{world.data?.name ?? "World"}</h1>
-          <p class="page-description">{world.data?.summary ?? "Build out the story bible from nodes, relationships, and timelines."}</p>
+          <p class="page-description">
+            {world.data?.summary ?? "Build out the story bible from nodes, relationships, and timelines."}
+          </p>
         </div>
         <div class="toolbar">
-          <A class="button" href={`/w/${worldId()}/nodes/new`}>Create node</A>
-          <A class="button button-secondary" href={`/w/${worldId()}/timelines`}>Open timelines</A>
+          <A class="button" href={`/w/${worldId()}/nodes/new`}>
+            Create node
+          </A>
+          <A class="button button-secondary" href={`/w/${worldId()}/timelines`}>
+            Open timelines
+          </A>
         </div>
       </header>
       <section class="section">

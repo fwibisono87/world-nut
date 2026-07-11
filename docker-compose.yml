@@ -20,6 +20,9 @@ services:
     environment:
       DATABASE_URL: postgres://worldbuilder:worldbuilder@postgres:5432/worldbuilder
       API_PORT: 3000
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
     depends_on:
       postgres:
         condition: service_healthy
@@ -36,8 +39,8 @@ services:
       - api
     environment:
       NGINX_AUTH_ENABLED: ${NGINX_AUTH_ENABLED:-true}
-      NGINX_AUTH_USERNAME: ${NGINX_AUTH_USERNAME:-worldbuilder}
-      NGINX_AUTH_PASSWORD: ${NGINX_AUTH_PASSWORD:-worldbuilder}
+      NGINX_AUTH_USERNAME: ${NGINX_AUTH_USERNAME:-}
+      NGINX_AUTH_PASSWORD: ${NGINX_AUTH_PASSWORD:-}
     ports:
       - "8080:80"
 

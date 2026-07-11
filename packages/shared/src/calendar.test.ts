@@ -25,17 +25,19 @@ describe("calendar functions", () => {
         epochLabel: "AF",
         subdivisions: [
           { name: "month", count: 12, names: ["Frostwane", "Rainmoot", "Highmoon"] },
-          { name: "day", count: 30 }
+          { name: "day", count: 30 },
         ],
-        eras: [{ name: "Third Age", startYear: 2000, endYear: null }]
-      }
+        eras: [{ name: "Third Age", startYear: 2000, endYear: null }],
+      },
     };
 
     const first = toSortKey({ year: 3019, month: 1, day: 1 }, calendar, "day");
     const second = toSortKey({ year: 3019, month: 3, day: 25 }, calendar, "day");
 
     expect(second.start > first.start).toBe(true);
-    expect(formatDate({ year: 3019, month: 3, day: 25 }, calendar, "day")).toBe("Highmoon, 25 day, 3019 AF · Third Age");
+    expect(formatDate({ year: 3019, month: 3, day: 25 }, calendar, "day")).toBe(
+      "Highmoon, 25 day, 3019 AF · Third Age",
+    );
   });
 });
 
@@ -47,9 +49,9 @@ describe("validateNative", () => {
     config: {
       subdivisions: [
         { name: "month", count: 12 },
-        { name: "day", count: 30 }
-      ]
-    }
+        { name: "day", count: 30 },
+      ],
+    },
   };
 
   test("accepts valid Gregorian dates", () => {

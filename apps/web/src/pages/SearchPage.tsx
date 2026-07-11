@@ -13,7 +13,7 @@ export function SearchPage() {
   const results = createQuery(() => ({
     queryKey: ["search", worldId(), q(), kind()],
     queryFn: () => api.search(worldId(), q()),
-    enabled: q().length > 0
+    enabled: q().length > 0,
   }));
 
   return (
@@ -28,12 +28,7 @@ export function SearchPage() {
       <div class="toolbar-panel">
         <div class="field" style={{ flex: "1" }}>
           <label for="search-q">Query</label>
-          <input
-            id="search-q"
-            value={q()}
-            onInput={(e) => setQ(e.currentTarget.value)}
-            placeholder="Search nodes…"
-          />
+          <input id="search-q" value={q()} onInput={(e) => setQ(e.currentTarget.value)} placeholder="Search nodes…" />
         </div>
         <div class="field">
           <label for="search-kind">Kind</label>

@@ -9,7 +9,7 @@ import {
   type Precision,
   CalendarSystemResponse,
   TimelineResponse,
-  TimelineViewResponse
+  TimelineViewResponse,
 } from "@worldbuilder/shared";
 import { db } from "../db/client";
 import { calendarSystems, nodes, placements, timelines } from "../db/schema";
@@ -17,23 +17,30 @@ import { badRequest, notFound } from "../services/http";
 import { jsonSafe } from "../services/serialize";
 
 export const timelineRoutes = new Elysia()
-  .get("/worlds/:worldId/calendar-systems", async ({ params }) =>
-    jsonSafe(await db.select().from(calendarSystems).where(eq(calendarSystems.worldId, params.worldId))), {
-    response: t.Array(CalendarSystemResponse)
-  })
+  .get(
+    "/worlds/:worldId/calendar-systems",
+    async ({ params }) =>
+      jsonSafe(await db.select().from(calendarSystems).where(eq(calendarSystems.worldId, params.worldId))),
+    {
+      response: t.Array(CalendarSystemResponse),
+    },
+  )
   .post(
     "/worlds/:worldId/calendar-systems",
     async ({ params, body }) => {
-      const [system] = await db.insert(calendarSystems).values({ worldId: params.worldId, ...body }).returning();
+      const [system] = await db
+        .insert(calendarSystems)
+        .values({ worldId: params.worldId, ...body })
+        .returning();
       return system;
     },
     {
       body: t.Object({
         name: t.String({ minLength: 1 }),
         kind: t.Union([t.Literal("gregorian"), t.Literal("custom")]),
-        config: t.Optional(t.Record(t.String(), t.Unknown()))
-      })
-    }
+        config: t.Optional(t.Record(t.String(), t.Unknown())),
+      }),
+    },
   )
   .patch(
     "/calendar-systems/:id",
@@ -47,25 +54,39 @@ export const timelineRoutes = new Elysia()
       return system;
     },
     {
-      body: t.Partial(t.Object({
-        name: t.String({ minLength: 1 }),
-        kind: t.Union([t.Literal("gregorian"), t.Literal("custom")]),
-        config: t.Record(t.String(), t.Unknown())
-      }))
-    }
+      body: t.Partial(
+        t.Object({
+          name: t.String({ minLength: 1 }),
+          kind: t.Union([t.Literal("gregorian"), t.Literal("custom")]),
+          config: t.Record(t.String(), t.Unknown()),
+        }),
+      ),
+    },
   )
   .delete("/calendar-systems/:id", async ({ params }) => {
     await db.delete(calendarSystems).where(eq(calendarSystems.id, params.id));
     return { ok: true };
   })
-  .get("/worlds/:worldId/timelines", async ({ params }) =>
-    jsonSafe(await db.select().from(timelines).where(eq(timelines.worldId, params.worldId)).orderBy(timelines.position)), {
-    response: t.Array(TimelineResponse)
-  })
+  .get(
+    "/worlds/:worldId/timelines",
+    async ({ params }) =>
+      jsonSafe(
+        await db.select().from(timelines).where(eq(timelines.worldId, params.worldId)).orderBy(timelines.position),
+      ),
+    {
+      response: t.Array(TimelineResponse),
+    },
+  )
   .post(
     "/worlds/:worldId/timelines",
     async ({ params, body }) => {
-      const [timeline] = await db.insert(timelines).values({ worldId: params.worldId, ...body }).returning();
+      const [calendar] = await db.select().from(calendarSystems).where(eq(calendarSystems.id, body.calendarSystemId));
+      if (!calendar) notFound("Calendar system not found");
+      if (calendar.worldId !== params.worldId) badRequest("Calendar system belongs to another world");
+      const [timeline] = await db
+        .insert(timelines)
+        .values({ worldId: params.worldId, ...body })
+        .returning();
       return timeline;
     },
     {
@@ -74,9 +95,9 @@ export const timelineRoutes = new Elysia()
         name: t.String({ minLength: 1 }),
         description: t.Optional(t.Nullable(t.String())),
         color: t.Optional(t.Nullable(t.String())),
-        position: t.Optional(t.Number())
-      })
-    }
+        position: t.Optional(t.Number()),
+      }),
+    },
   )
   .patch(
     "/timelines/:id",
@@ -90,13 +111,15 @@ export const timelineRoutes = new Elysia()
       return timeline;
     },
     {
-      body: t.Partial(t.Object({
-        name: t.String({ minLength: 1 }),
-        description: t.Nullable(t.String()),
-        color: t.Nullable(t.String()),
-        position: t.Number()
-      }))
-    }
+      body: t.Partial(
+        t.Object({
+          name: t.String({ minLength: 1 }),
+          description: t.Nullable(t.String()),
+          color: t.Nullable(t.String()),
+          position: t.Number(),
+        }),
+      ),
+    },
   )
   .delete("/timelines/:id", async ({ params }) => {
     await db.delete(timelines).where(eq(timelines.id, params.id));
@@ -109,23 +132,29 @@ export const timelineRoutes = new Elysia()
         .from(placements)
         .innerJoin(nodes, eq(placements.nodeId, nodes.id))
         .where(eq(placements.timelineId, params.id))
-        .orderBy(placements.sortStart)
-    )
+        .orderBy(placements.sortStart),
+    ),
   )
   .post(
     "/nodes/:id/placements",
     async ({ params, body }) => {
       const [timeline] = await db.select().from(timelines).where(eq(timelines.id, body.timelineId));
       if (!timeline) notFound("Timeline not found");
+      const [node] = await db.select().from(nodes).where(eq(nodes.id, params.id));
+      if (!node) notFound("Node not found");
+      if (node.worldId !== timeline.worldId) badRequest("Node and timeline must belong to the same world");
 
-      const [systemRow] = await db.select().from(calendarSystems).where(eq(calendarSystems.id, timeline.calendarSystemId));
+      const [systemRow] = await db
+        .select()
+        .from(calendarSystems)
+        .where(eq(calendarSystems.id, timeline.calendarSystemId));
       if (!systemRow) notFound("Calendar system not found");
 
       const system: CalendarSystem = {
         id: systemRow.id,
         name: systemRow.name,
         kind: systemRow.kind as "gregorian" | "custom",
-        config: systemRow.config as CalendarSystem["config"]
+        config: systemRow.config as CalendarSystem["config"],
       };
 
       const native = body.native as NativeDate;
@@ -145,7 +174,7 @@ export const timelineRoutes = new Elysia()
           precision: body.precision,
           sortStart: range.start,
           sortEnd: range.end === range.start ? null : range.end,
-          labelOverride: body.labelOverride
+          labelOverride: body.labelOverride,
         })
         .returning();
 
@@ -156,9 +185,9 @@ export const timelineRoutes = new Elysia()
         timelineId: t.String({ format: "uuid" }),
         native: t.Record(t.String(), t.Number()),
         precision: t.Union([t.Literal("year"), t.Literal("month"), t.Literal("day"), t.Literal("exact")]),
-        labelOverride: t.Optional(t.Nullable(t.String()))
-      })
-    }
+        labelOverride: t.Optional(t.Nullable(t.String())),
+      }),
+    },
   )
   .patch(
     "/placements/:id",
@@ -169,14 +198,17 @@ export const timelineRoutes = new Elysia()
       const [timeline] = await db.select().from(timelines).where(eq(timelines.id, existing.timelineId));
       if (!timeline) notFound("Timeline not found");
 
-      const [systemRow] = await db.select().from(calendarSystems).where(eq(calendarSystems.id, timeline.calendarSystemId));
+      const [systemRow] = await db
+        .select()
+        .from(calendarSystems)
+        .where(eq(calendarSystems.id, timeline.calendarSystemId));
       if (!systemRow) notFound("Calendar system not found");
 
       const system: CalendarSystem = {
         id: systemRow.id,
         name: systemRow.name,
         kind: systemRow.kind as "gregorian" | "custom",
-        config: systemRow.config as CalendarSystem["config"]
+        config: systemRow.config as CalendarSystem["config"],
       };
 
       const native = (body.native ?? existing.native) as NativeDate;
@@ -195,7 +227,7 @@ export const timelineRoutes = new Elysia()
           sortStart: range.start,
           sortEnd: range.end === range.start ? null : range.end,
           labelOverride: body.labelOverride !== undefined ? body.labelOverride : existing.labelOverride,
-          updatedAt: new Date()
+          updatedAt: new Date(),
         })
         .where(eq(placements.id, params.id))
         .returning();
@@ -203,12 +235,14 @@ export const timelineRoutes = new Elysia()
       return jsonSafe(placement);
     },
     {
-      body: t.Partial(t.Object({
-        native: t.Record(t.String(), t.Number()),
-        precision: t.Union([t.Literal("year"), t.Literal("month"), t.Literal("day"), t.Literal("exact")]),
-        labelOverride: t.Nullable(t.String())
-      }))
-    }
+      body: t.Partial(
+        t.Object({
+          native: t.Record(t.String(), t.Number()),
+          precision: t.Union([t.Literal("year"), t.Literal("month"), t.Literal("day"), t.Literal("exact")]),
+          labelOverride: t.Nullable(t.String()),
+        }),
+      ),
+    },
   )
   .delete("/placements/:id", async ({ params }) => {
     await db.delete(placements).where(eq(placements.id, params.id));
@@ -239,7 +273,7 @@ export const timelineRoutes = new Elysia()
         id: systemRow.id,
         name: systemRow.name,
         kind: systemRow.kind as "gregorian" | "custom",
-        config: systemRow.config as CalendarSystem["config"]
+        config: systemRow.config as CalendarSystem["config"],
       };
 
       const rows = await db
@@ -255,14 +289,16 @@ export const timelineRoutes = new Elysia()
         placements: rows.map((row) => ({
           ...row.placement,
           node: row.node,
-          formattedDate: row.placement.labelOverride ?? formatDate(row.placement.native as NativeDate, system, row.placement.precision as Precision)
-        }))
+          formattedDate:
+            row.placement.labelOverride ??
+            formatDate(row.placement.native as NativeDate, system, row.placement.precision as Precision),
+        })),
       });
     },
     {
       query: t.Object({
-        timelineIds: t.String()
+        timelineIds: t.String(),
       }),
-      response: TimelineViewResponse
-    }
+      response: TimelineViewResponse,
+    },
   );

@@ -1,9 +1,10 @@
 import { app } from "./app";
-import { ensureDatabaseBootstrap } from "./db/bootstrap";
+import { sql } from "./db/client";
 
-await ensureDatabaseBootstrap().catch((error) => {
-  console.warn("Database bootstrap skipped:", error.message);
-});
+const [database] = await sql<{ worlds: string | null }[]>`select to_regclass('public.worlds')::text as worlds`;
+if (!database?.worlds) {
+  throw new Error("Database is not migrated: run bun run db:migrate before starting the API");
+}
 
 app.listen(Number(process.env.API_PORT ?? 3000));
 

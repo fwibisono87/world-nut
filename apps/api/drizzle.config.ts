@@ -5,6 +5,6 @@ export default defineConfig({
   out: "./drizzle",
   dialect: "postgresql",
   dbCredentials: {
-    url: process.env.DATABASE_URL ?? "postgres://worldbuilder:worldbuilder@localhost:5432/worldbuilder"
-  }
+    url: process.env.DATABASE_URL ?? "postgres://worldbuilder:worldbuilder@localhost:5432/worldbuilder",
+  },
 });

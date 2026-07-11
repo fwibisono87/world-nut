@@ -11,7 +11,6 @@
   },
   "dependencies": {
     "@carbon/styles": "^1.91.0",
-    "@carbon/web-components": "^2.33.0",
     "@elysiajs/eden": "^1.4.9",
     "@fontsource-variable/ibm-plex-sans": "^5.2.8",
     "@fontsource/ibm-plex-mono": "^5.2.7",
@@ -26,6 +25,8 @@
     "@vrite/tiptap-solid": "^1.0.4",
     "@worldbuilder/shared": "workspace:*",
     "cytoscape": "^3.34.0",
+    "dompurify": "^3.4.12",
+    "marked": "^18.0.6",
     "solid-js": "^1.9.9",
     "tailwindcss": "^4.3.1",
     "vite": "^7.1.3",

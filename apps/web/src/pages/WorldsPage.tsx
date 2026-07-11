@@ -13,7 +13,7 @@ export function WorldsPage() {
     onSuccess: (world) => {
       client.invalidateQueries({ queryKey: ["worlds"] });
       navigate(`/w/${world.id}`);
-    }
+    },
   }));
 
   return (

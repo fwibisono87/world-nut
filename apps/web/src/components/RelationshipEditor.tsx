@@ -42,7 +42,7 @@ export function RelationshipEditor(props: RelationshipEditorProps) {
         sourceNodeId: props.nodeId,
         targetNodeId: target.id,
         relationTypeId: typeId(),
-        note: note() || null
+        note: note() || null,
       });
     },
     onSuccess: () => {
@@ -52,7 +52,7 @@ export function RelationshipEditor(props: RelationshipEditorProps) {
       setNote("");
       client.invalidateQueries({ queryKey: ["node", props.nodeId] });
       props.onCreated?.();
-    }
+    },
   }));
 
   return (
@@ -78,7 +78,7 @@ export function RelationshipEditor(props: RelationshipEditorProps) {
               background: "var(--cds-layer-01,#f4f4f4)",
               border: "1px solid var(--cds-border-subtle-01,#e0e0e0)",
               "max-height": "12rem",
-              overflow: "auto"
+              overflow: "auto",
             }}
           >
             <For each={searchResults() ?? []}>
@@ -103,10 +103,16 @@ export function RelationshipEditor(props: RelationshipEditorProps) {
                       font: "inherit",
                       "font-size": "0.875rem",
                       color: matchesTarget() ? "var(--cds-text-primary,#161616)" : "var(--cds-text-secondary,#525252)",
-                      opacity: matchesTarget() ? "1" : "0.6"
+                      opacity: matchesTarget() ? "1" : "0.6",
                     }}
                   >
-                    <small style={{ color: "var(--cds-text-secondary,#525252)", "font-size": "0.75rem", "min-width": "4rem" }}>
+                    <small
+                      style={{
+                        color: "var(--cds-text-secondary,#525252)",
+                        "font-size": "0.75rem",
+                        "min-width": "4rem",
+                      }}
+                    >
                       {node.kind}
                     </small>
                     <span>{node.name}</span>
@@ -125,7 +131,9 @@ export function RelationshipEditor(props: RelationshipEditorProps) {
           <For each={filteredTypes()}>
             {(rt: any) => (
               <option value={rt.id}>
-                {rt.name}{rt.directed ? "" : " (undirected)"}{rt.targetKind ? ` → ${rt.targetKind}` : ""}
+                {rt.name}
+                {rt.directed ? "" : " (undirected)"}
+                {rt.targetKind ? ` → ${rt.targetKind}` : ""}
               </option>
             )}
           </For>

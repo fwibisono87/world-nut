@@ -10,8 +10,7 @@ interface AttributesFormProps {
 export function AttributesForm(props: AttributesFormProps) {
   const specs = () => attributeFieldSpecs[props.kind] ?? [];
   const knownKeys = () => new Set(specs().map((s) => s.key));
-  const extraKeys = () =>
-    Object.keys(props.attributes).filter((k) => !knownKeys().has(k) && k !== "");
+  const extraKeys = () => Object.keys(props.attributes).filter((k) => !knownKeys().has(k) && k !== "");
 
   function updateExtra(json: string) {
     try {
@@ -41,9 +40,7 @@ export function AttributesForm(props: AttributesFormProps) {
                   fallback={
                     <input
                       value={String(props.attributes[spec.key] ?? "")}
-                      onInput={(e) =>
-                        props.onChange(spec.key, e.currentTarget.value || undefined)
-                      }
+                      onInput={(e) => props.onChange(spec.key, e.currentTarget.value || undefined)}
                       placeholder={spec.type === "nodeRef" ? "Node UUID" : ""}
                     />
                   }
@@ -58,17 +55,10 @@ export function AttributesForm(props: AttributesFormProps) {
             >
               <select
                 value={String(props.attributes[spec.key] ?? "")}
-                onChange={(e) =>
-                  props.onChange(
-                    spec.key,
-                    e.currentTarget.value || undefined
-                  )
-                }
+                onChange={(e) => props.onChange(spec.key, e.currentTarget.value || undefined)}
               >
                 <option value="">—</option>
-                <For each={spec.options ?? []}>
-                  {(opt) => <option value={opt}>{opt}</option>}
-                </For>
+                <For each={spec.options ?? []}>{(opt) => <option value={opt}>{opt}</option>}</For>
               </select>
             </Show>
           </div>
@@ -78,11 +68,7 @@ export function AttributesForm(props: AttributesFormProps) {
         <div class="field">
           <label>Extra attributes (JSON)</label>
           <textarea
-            value={JSON.stringify(
-              Object.fromEntries(extraKeys().map((k) => [k, props.attributes[k]])),
-              null,
-              2
-            )}
+            value={JSON.stringify(Object.fromEntries(extraKeys().map((k) => [k, props.attributes[k]])), null, 2)}
             onInput={(e) => updateExtra(e.currentTarget.value)}
             style={{ "min-height": "6rem" }}
           />
@@ -92,11 +78,7 @@ export function AttributesForm(props: AttributesFormProps) {
   );
 }
 
-function StringArrayField(props: {
-  label: string;
-  values: string[];
-  onChange: (values: string[]) => void;
-}) {
+function StringArrayField(props: { label: string; values: string[]; onChange: (values: string[]) => void }) {
   function add() {
     props.onChange([...props.values, ""]);
   }
@@ -114,11 +96,7 @@ function StringArrayField(props: {
       <For each={props.values}>
         {(val, i) => (
           <div style={{ display: "flex", gap: "0.375rem", "align-items": "center" }}>
-            <input
-              value={val}
-              onInput={(e) => update(i(), e.currentTarget.value)}
-              style={{ flex: "1" }}
-            />
+            <input value={val} onInput={(e) => update(i(), e.currentTarget.value)} style={{ flex: "1" }} />
             <button
               type="button"
               class="button-ghost"

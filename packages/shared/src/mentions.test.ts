@@ -8,14 +8,14 @@ describe("extractWikiLinks", () => {
         raw: "[[Red Moon]]",
         target: "Red Moon",
         display: "Red Moon",
-        slug: "red-moon"
+        slug: "red-moon",
       },
       {
         raw: "[[iron-city|Iron City]]",
         target: "iron-city",
         display: "Iron City",
-        slug: "iron-city"
-      }
+        slug: "iron-city",
+      },
     ]);
   });
 });

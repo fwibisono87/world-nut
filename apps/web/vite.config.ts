@@ -4,7 +4,8 @@ import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
   plugins: [tailwindcss(), solid()],
+  build: { manifest: true },
   server: {
-    port: 5173
-  }
+    port: 5173,
+  },
 });

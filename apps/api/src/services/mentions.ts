@@ -7,7 +7,7 @@ export async function rebuildMentions(
   sourceNodeId: string,
   worldId: string,
   bodyMarkdown: string | null | undefined,
-  conn: typeof db = db
+  conn: typeof db = db,
 ) {
   const links = extractWikiLinks(bodyMarkdown);
   await conn.delete(mentions).where(eq(mentions.sourceNodeId, sourceNodeId));

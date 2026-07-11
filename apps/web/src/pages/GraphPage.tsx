@@ -14,7 +14,7 @@ export function GraphPage() {
 
   const relationTypes = createQuery(() => ({
     queryKey: ["relationTypes", worldId()],
-    queryFn: () => api.relationTypes(worldId())
+    queryFn: () => api.relationTypes(worldId()),
   }));
 
   const graphQuery = () => {
@@ -28,7 +28,7 @@ export function GraphPage() {
 
   const graph = createQuery(() => ({
     queryKey: ["graph", worldId(), graphQuery()],
-    queryFn: () => api.graph(worldId(), graphQuery())
+    queryFn: () => api.graph(worldId(), graphQuery()),
   }));
 
   return (
@@ -53,9 +53,7 @@ export function GraphPage() {
           <label for="graph-reltype">Filter by relation type</label>
           <select id="graph-reltype" value={relType()} onChange={(e) => setRelType(e.currentTarget.value)}>
             <option value="">All types</option>
-            <For each={relationTypes.data ?? []}>
-              {(rt: any) => <option value={rt.id}>{rt.name}</option>}
-            </For>
+            <For each={relationTypes.data ?? []}>{(rt: any) => <option value={rt.id}>{rt.name}</option>}</For>
           </select>
         </div>
         <label style={{ display: "flex", "align-items": "center", gap: "0.375rem", "font-size": "0.875rem" }}>
@@ -77,11 +75,7 @@ export function GraphPage() {
         }
       >
         <section class="panel">
-          <GraphCanvas
-            nodes={graph.data!.nodes}
-            edges={graph.data!.edges}
-            worldId={worldId()}
-          />
+          <GraphCanvas nodes={graph.data!.nodes} edges={graph.data!.edges} worldId={worldId()} />
           <p class="muted" style={{ "margin-top": "0.5rem", "font-size": "0.75rem" }}>
             {graph.data!.nodes.length} nodes · {graph.data!.edges.length} edges — click a node to open it
           </p>

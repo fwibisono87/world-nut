@@ -2,175 +2,166 @@ import { eq } from "drizzle-orm";
 import type { ExportBundle } from "@worldbuilder/shared";
 import { db } from "../db/client";
 import {
-  calendarSystems, nodes, nodeTags, placements, relationships, relationTypes, tags, timelines, worlds
+  calendarSystems,
+  nodes,
+  nodeTags,
+  placements,
+  relationships,
+  relationTypes,
+  tags,
+  timelines,
+  worlds,
 } from "../db/schema";
+import { badRequest } from "./http";
 import { uniqueWorldSlug } from "./slug";
 import { rebuildMentions } from "./mentions";
 
 export async function importWorld(bundle: ExportBundle) {
   return db.transaction(async (tx) => {
-    const slug = await uniqueWorldSlug((bundle.world as any).name);
-
+    const slug = await uniqueWorldSlug(bundle.world.name);
     const [newWorld] = await tx
       .insert(worlds)
       .values({
-        name: (bundle.world as any).name,
+        name: bundle.world.name,
         slug,
-        summary: (bundle.world as any).summary ?? null,
-        bodyMarkdown: (bundle.world as any).bodyMarkdown ?? null,
-        settings: (bundle.world as any).settings ?? {}
+        summary: bundle.world.summary,
+        bodyMarkdown: bundle.world.bodyMarkdown,
+        settings: bundle.world.settings ?? {},
       })
       .returning();
 
-    const newWorldId = newWorld.id;
-
-    const calIdMap = new Map<string, string>();
-    for (const cal of bundle.calendarSystems) {
-      const oldId = (cal as any).id as string;
-      const [newCal] = await tx
+    const calendarIds = new Map<string, string>();
+    for (const calendar of bundle.calendarSystems) {
+      const [created] = await tx
         .insert(calendarSystems)
         .values({
-          worldId: newWorldId,
-          name: (cal as any).name,
-          kind: (cal as any).kind,
-          config: (cal as any).config ?? {}
+          worldId: newWorld.id,
+          name: calendar.name,
+          kind: calendar.kind,
+          config: calendar.config ?? {},
         })
         .returning();
-      calIdMap.set(oldId, newCal.id);
+      calendarIds.set(calendar.id, created.id);
     }
 
-    if ((bundle.world as any).defaultCalendarSystemId) {
-      const newCalId = calIdMap.get((bundle.world as any).defaultCalendarSystemId);
-      if (newCalId) {
-        await tx.update(worlds).set({ defaultCalendarSystemId: newCalId }).where(eq(worlds.id, newWorldId));
-      }
+    const defaultCalendarId = bundle.world.defaultCalendarSystemId
+      ? calendarIds.get(bundle.world.defaultCalendarSystemId)
+      : undefined;
+    if (bundle.world.defaultCalendarSystemId && !defaultCalendarId)
+      badRequest("Export references a missing default calendar");
+    if (defaultCalendarId) {
+      await tx.update(worlds).set({ defaultCalendarSystemId: defaultCalendarId }).where(eq(worlds.id, newWorld.id));
     }
 
-    const tlIdMap = new Map<string, string>();
-    for (const tl of bundle.timelines) {
-      const oldId = (tl as any).id as string;
-      const newCalId = calIdMap.get((tl as any).calendarSystemId);
-      if (!newCalId) continue;
-      const [newTl] = await tx
+    const timelineIds = new Map<string, string>();
+    for (const timeline of bundle.timelines) {
+      const calendarSystemId = calendarIds.get(timeline.calendarSystemId);
+      if (!calendarSystemId) badRequest(`Timeline ${timeline.name} references a missing calendar`);
+      const [created] = await tx
         .insert(timelines)
         .values({
-          worldId: newWorldId,
-          calendarSystemId: newCalId,
-          name: (tl as any).name,
-          description: (tl as any).description ?? null,
-          color: (tl as any).color ?? null,
-          position: (tl as any).position ?? 0
+          worldId: newWorld.id,
+          calendarSystemId,
+          name: timeline.name,
+          description: timeline.description,
+          color: timeline.color,
+          position: timeline.position,
         })
         .returning();
-      tlIdMap.set(oldId, newTl.id);
+      timelineIds.set(timeline.id, created.id);
     }
 
-    const rtIdMap = new Map<string, string>();
-    for (const rt of bundle.relationTypes ?? []) {
-      const oldId = (rt as any).id as string;
-      const isGlobal = (rt as any).worldId === null || (rt as any).worldId === undefined;
-      if (isGlobal) {
-        rtIdMap.set(oldId, oldId);
-        continue;
+    const relationTypeIds = new Map<string, string>();
+    for (const type of bundle.relationTypes) {
+      if (type.worldId === null) {
+        if (!type.key) badRequest(`Global relation type ${type.name} has no stable key`);
+        const [existing] = await tx.select().from(relationTypes).where(eq(relationTypes.key, type.key)).limit(1);
+        if (!existing) badRequest(`Global relation type ${type.key} is not installed`);
+        relationTypeIds.set(type.id, existing.id);
+      } else {
+        const [created] = await tx
+          .insert(relationTypes)
+          .values({
+            worldId: newWorld.id,
+            name: type.name,
+            inverseName: type.inverseName,
+            directed: type.directed,
+            sourceKind: type.sourceKind,
+            targetKind: type.targetKind,
+          })
+          .returning();
+        relationTypeIds.set(type.id, created.id);
       }
-      const [newRt] = await tx
-        .insert(relationTypes)
-        .values({
-          worldId: newWorldId,
-          name: (rt as any).name,
-          inverseName: (rt as any).inverseName,
-          directed: (rt as any).directed ?? true,
-          sourceKind: (rt as any).sourceKind ?? null,
-          targetKind: (rt as any).targetKind ?? null
-        })
-        .returning();
-      rtIdMap.set(oldId, newRt.id);
     }
 
-    const tagIdMap = new Map<string, string>();
-    for (const tag of bundle.tags ?? []) {
-      const oldId = (tag as any).id as string;
-      const [newTag] = await tx
+    const tagIds = new Map<string, string>();
+    for (const tag of bundle.tags) {
+      const [created] = await tx
         .insert(tags)
-        .values({
-          worldId: newWorldId,
-          name: (tag as any).name,
-          color: (tag as any).color ?? null
-        })
+        .values({ worldId: newWorld.id, name: tag.name, color: tag.color })
         .returning();
-      tagIdMap.set(oldId, newTag.id);
+      tagIds.set(tag.id, created.id);
     }
 
-    const nodeIdMap = new Map<string, string>();
+    const nodeIds = new Map<string, string>();
     for (const node of bundle.nodes) {
-      const oldId = (node as any).id as string;
-      const nodeSlug = (node as any).slug;
-      const [newNode] = await tx
+      const [created] = await tx
         .insert(nodes)
         .values({
-          worldId: newWorldId,
-          kind: (node as any).kind,
-          name: (node as any).name,
-          slug: nodeSlug,
-          summary: (node as any).summary ?? null,
-          bodyMarkdown: (node as any).bodyMarkdown ?? null,
-          attributes: (node as any).attributes ?? {},
-          coverImageUrl: (node as any).coverImageUrl ?? null
+          worldId: newWorld.id,
+          kind: node.kind,
+          name: node.name,
+          slug: node.slug,
+          summary: node.summary,
+          bodyMarkdown: node.bodyMarkdown,
+          attributes: node.attributes ?? {},
+          coverImageUrl: node.coverImageUrl,
         })
         .returning();
-      nodeIdMap.set(oldId, newNode.id);
+      nodeIds.set(node.id, created.id);
     }
 
-    for (const rel of bundle.relationships ?? []) {
-      const newSource = nodeIdMap.get((rel as any).sourceNodeId);
-      const newTarget = nodeIdMap.get((rel as any).targetNodeId);
-      const newRtId = rtIdMap.get((rel as any).relationTypeId) ?? (rel as any).relationTypeId;
-      if (!newSource || !newTarget) continue;
-      await tx
-        .insert(relationships)
-        .values({
-          worldId: newWorldId,
-          sourceNodeId: newSource,
-          targetNodeId: newTarget,
-          relationTypeId: newRtId,
-          note: (rel as any).note ?? null
-        })
-        .onConflictDoNothing();
+    for (const relationship of bundle.relationships) {
+      const sourceNodeId = nodeIds.get(relationship.sourceNodeId);
+      const targetNodeId = nodeIds.get(relationship.targetNodeId);
+      const relationTypeId = relationTypeIds.get(relationship.relationTypeId);
+      if (!sourceNodeId || !targetNodeId || !relationTypeId)
+        badRequest("Relationship references a missing exported record");
+      await tx.insert(relationships).values({
+        worldId: newWorld.id,
+        sourceNodeId,
+        targetNodeId,
+        relationTypeId,
+        note: relationship.note,
+      });
     }
 
-    for (const nt of bundle.nodeTags ?? []) {
-      const newNodeId = nodeIdMap.get((nt as any).nodeId);
-      const newTagId = tagIdMap.get((nt as any).tagId);
-      if (!newNodeId || !newTagId) continue;
-      await tx
-        .insert(nodeTags)
-        .values({ nodeId: newNodeId, tagId: newTagId })
-        .onConflictDoNothing();
+    for (const nodeTag of bundle.nodeTags) {
+      const nodeId = nodeIds.get(nodeTag.nodeId);
+      const tagId = tagIds.get(nodeTag.tagId);
+      if (!nodeId || !tagId) badRequest("Node tag references a missing exported record");
+      await tx.insert(nodeTags).values({ nodeId, tagId });
     }
 
-    for (const p of bundle.placements ?? []) {
-      const newTlId = tlIdMap.get((p as any).timelineId);
-      const newNodeId = nodeIdMap.get((p as any).nodeId);
-      if (!newTlId || !newNodeId) continue;
-      await tx
-        .insert(placements)
-        .values({
-          timelineId: newTlId,
-          nodeId: newNodeId,
-          sortStart: BigInt((p as any).sortStart),
-          sortEnd: (p as any).sortEnd ? BigInt((p as any).sortEnd) : null,
-          native: (p as any).native,
-          precision: (p as any).precision ?? "day",
-          labelOverride: (p as any).labelOverride ?? null
-        });
+    for (const placement of bundle.placements) {
+      const timelineId = timelineIds.get(placement.timelineId);
+      const nodeId = nodeIds.get(placement.nodeId);
+      if (!timelineId || !nodeId) badRequest("Placement references a missing exported record");
+      await tx.insert(placements).values({
+        timelineId,
+        nodeId,
+        sortStart: BigInt(placement.sortStart),
+        sortEnd: placement.sortEnd === null ? null : BigInt(placement.sortEnd),
+        native: placement.native,
+        precision: placement.precision,
+        labelOverride: placement.labelOverride,
+      });
     }
 
     for (const node of bundle.nodes) {
-      const newNodeId = nodeIdMap.get((node as any).id);
-      if (!newNodeId) continue;
-      await rebuildMentions(newNodeId, newWorldId, (node as any).bodyMarkdown, tx as unknown as typeof db);
+      const nodeId = nodeIds.get(node.id);
+      if (nodeId) await rebuildMentions(nodeId, newWorld.id, node.bodyMarkdown, tx as unknown as typeof db);
     }
-
-    return newWorld;
+    return { ...newWorld, defaultCalendarSystemId: defaultCalendarId ?? null };
   });
 }

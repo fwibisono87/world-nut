@@ -1,6 +1,6 @@
 import { createSignal, For, Show, createEffect } from "solid-js";
 import { createMutation, useQueryClient } from "@tanstack/solid-query";
-import type { CalendarSystem, CalendarSubdivision } from "@worldbuilder/shared";
+import type { CalendarSystem, CalendarSubdivision, Precision } from "@worldbuilder/shared";
 import { api } from "../lib/api";
 
 interface PlacementEditorProps {
@@ -13,7 +13,7 @@ interface PlacementEditorProps {
     id: string;
     timelineId: string;
     native: Record<string, number>;
-    precision: string;
+    precision: Precision;
     labelOverride: string | null;
   } | null;
 }
@@ -21,7 +21,7 @@ interface PlacementEditorProps {
 export function PlacementEditor(props: PlacementEditorProps) {
   const client = useQueryClient();
   const [timelineId, setTimelineId] = createSignal(props.existingPlacement?.timelineId ?? "");
-  const [precision, setPrecision] = createSignal<string>(props.existingPlacement?.precision ?? "year");
+  const [precision, setPrecision] = createSignal<Precision>(props.existingPlacement?.precision ?? "year");
   const [labelOverride, setLabelOverride] = createSignal(props.existingPlacement?.labelOverride ?? "");
   const [native, setNative] = createSignal<Record<string, number>>(props.existingPlacement?.native ?? {});
 
@@ -60,7 +60,7 @@ export function PlacementEditor(props: PlacementEditorProps) {
         timelineId: timelineId(),
         native: native(),
         precision: precision(),
-        labelOverride: labelOverride() || null
+        labelOverride: labelOverride() || null,
       };
       if (props.existingPlacement) {
         return api.updatePlacement(props.existingPlacement.id, payload);
@@ -71,7 +71,7 @@ export function PlacementEditor(props: PlacementEditorProps) {
       client.invalidateQueries({ queryKey: ["timeline-view", props.worldId] });
       client.invalidateQueries({ queryKey: ["node", props.nodeId] });
       props.onSaved?.();
-    }
+    },
   }));
 
   const deletePlacement = createMutation(() => ({
@@ -80,7 +80,7 @@ export function PlacementEditor(props: PlacementEditorProps) {
       client.invalidateQueries({ queryKey: ["timeline-view", props.worldId] });
       client.invalidateQueries({ queryKey: ["node", props.nodeId] });
       props.onSaved?.();
-    }
+    },
   }));
 
   return (
@@ -93,15 +93,13 @@ export function PlacementEditor(props: PlacementEditorProps) {
         <label>Timeline</label>
         <select value={timelineId()} onChange={(e) => setTimelineId(e.currentTarget.value)}>
           <option value="">Select…</option>
-          <For each={props.timelines}>
-            {(tl: any) => <option value={tl.id}>{tl.name}</option>}
-          </For>
+          <For each={props.timelines}>{(tl: any) => <option value={tl.id}>{tl.name}</option>}</For>
         </select>
       </div>
 
       <div class="field">
         <label>Precision</label>
-        <select value={precision()} onChange={(e) => setPrecision(e.currentTarget.value)}>
+        <select value={precision()} onChange={(e) => setPrecision(e.currentTarget.value as Precision)}>
           <option value="year">Year</option>
           <option value="month">Month</option>
           <option value="day">Day</option>
@@ -109,13 +107,27 @@ export function PlacementEditor(props: PlacementEditorProps) {
         </select>
       </div>
 
-      <Show when={isGregorian()} fallback={<CustomCalendarFields subdivisions={subdivisions()} native={native()} onChange={setNativeField} precision={precision()} />}>
+      <Show
+        when={isGregorian()}
+        fallback={
+          <CustomCalendarFields
+            subdivisions={subdivisions()}
+            native={native()}
+            onChange={setNativeField}
+            precision={precision()}
+          />
+        }
+      >
         <GregorianFields native={native()} onChange={setNativeField} precision={precision()} />
       </Show>
 
       <div class="field">
         <label>Label override (optional)</label>
-        <input value={labelOverride()} onInput={(e) => setLabelOverride(e.currentTarget.value)} placeholder="e.g. The Great War" />
+        <input
+          value={labelOverride()}
+          onInput={(e) => setLabelOverride(e.currentTarget.value)}
+          placeholder="e.g. The Great War"
+        />
       </div>
 
       <Show when={save.error}>
@@ -147,8 +159,18 @@ function GregorianFields(props: {
   precision: string;
 }) {
   const months = [
-    "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December"
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
   ];
 
   return (
@@ -169,9 +191,7 @@ function GregorianFields(props: {
             onChange={(e) => props.onChange("month", e.currentTarget.value ? Number(e.currentTarget.value) : undefined)}
           >
             <option value="">—</option>
-            <For each={months}>
-              {(name, i) => <option value={i() + 1}>{name}</option>}
-            </For>
+            <For each={months}>{(name, i) => <option value={i() + 1}>{name}</option>}</For>
           </select>
         </div>
       </Show>
@@ -225,18 +245,20 @@ function CustomCalendarFields(props: {
                   min="1"
                   max={sub.count}
                   value={props.native[sub.name] ?? ""}
-                  onInput={(e) => props.onChange(sub.name, e.currentTarget.value ? Number(e.currentTarget.value) : undefined)}
+                  onInput={(e) =>
+                    props.onChange(sub.name, e.currentTarget.value ? Number(e.currentTarget.value) : undefined)
+                  }
                 />
               }
             >
               <select
                 value={String(props.native[sub.name] ?? "")}
-                onChange={(e) => props.onChange(sub.name, e.currentTarget.value ? Number(e.currentTarget.value) : undefined)}
+                onChange={(e) =>
+                  props.onChange(sub.name, e.currentTarget.value ? Number(e.currentTarget.value) : undefined)
+                }
               >
                 <option value="">—</option>
-                <For each={sub.names!}>
-                  {(label, i) => <option value={i() + 1}>{label}</option>}
-                </For>
+                <For each={sub.names!}>{(label, i) => <option value={i() + 1}>{label}</option>}</For>
               </select>
             </Show>
           </div>

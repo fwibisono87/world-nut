@@ -15,11 +15,14 @@ export function RelationshipsPanel(props: RelationshipsPanelProps) {
     mutationFn: (id: string) => api.deleteRelationship(id),
     onSuccess: () => {
       client.invalidateQueries({ queryKey: ["node", props.nodeId] });
-    }
+    },
   }));
 
   const grouped = () => {
-    const map = new Map<string, Array<{ relationship: any; type: any; target?: { id: string; name: string; kind: string } }>>();
+    const map = new Map<
+      string,
+      Array<{ relationship: any; type: any; target?: { id: string; name: string; kind: string } }>
+    >();
     for (const item of props.relationships) {
       const label = item.type.name;
       const existing = map.get(label) ?? [];
@@ -44,7 +47,7 @@ export function RelationshipsPanel(props: RelationshipsPanelProps) {
                       "align-items": "center",
                       gap: "0.5rem",
                       padding: "0.375rem 0",
-                      "border-bottom": "1px solid var(--cds-border-subtle-01,#e0e0e0)"
+                      "border-bottom": "1px solid var(--cds-border-subtle-01,#e0e0e0)",
                     }}
                   >
                     <A
@@ -54,10 +57,14 @@ export function RelationshipsPanel(props: RelationshipsPanelProps) {
                       {item.target?.name ?? item.relationship.targetNodeId}
                     </A>
                     <Show when={item.target}>
-                      <small class="meta" style={{ "font-size": "0.6875rem" }}>{item.target!.kind}</small>
+                      <small class="meta" style={{ "font-size": "0.6875rem" }}>
+                        {item.target!.kind}
+                      </small>
                     </Show>
                     <Show when={item.relationship.note}>
-                      <span class="muted" style={{ "font-size": "0.75rem" }}>{item.relationship.note}</span>
+                      <span class="muted" style={{ "font-size": "0.75rem" }}>
+                        {item.relationship.note}
+                      </span>
                     </Show>
                     <button
                       type="button"

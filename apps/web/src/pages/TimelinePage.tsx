@@ -18,11 +18,11 @@ export function TimelinePage() {
 
   const calendars = createQuery(() => ({
     queryKey: ["calendars", worldId()],
-    queryFn: () => api.calendarSystems(worldId())
+    queryFn: () => api.calendarSystems(worldId()),
   }));
   const timelines = createQuery(() => ({
     queryKey: ["timelines", worldId()],
-    queryFn: () => api.timelines(worldId())
+    queryFn: () => api.timelines(worldId()),
   }));
 
   const [searchResults] = createResource(nodeQuery, async (q: string) => {
@@ -54,26 +54,27 @@ export function TimelinePage() {
   const view = createQuery(() => ({
     queryKey: ["timeline-view", worldId(), selectedTimelineIds().join(",")],
     queryFn: () => api.timelineView(worldId(), selectedTimelineIds()),
-    enabled: viewEnabled()
+    enabled: viewEnabled(),
   }));
 
   function toggleTimeline(id: string) {
-    setSelectedTimelineIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    );
+    setSelectedTimelineIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   }
 
   const createTimeline = createMutation(() => ({
-    mutationFn: () =>
-      api.createTimeline(worldId(), {
+    mutationFn: () => {
+      const calendarSystemId = calendars.data?.[0]?.id;
+      if (!calendarSystemId) throw new Error("Create a calendar system first");
+      return api.createTimeline(worldId(), {
         name: name(),
-        calendarSystemId: calendars.data?.[0]?.id,
-        color: "#0f62fe"
-      }),
+        calendarSystemId,
+        color: "#0f62fe",
+      });
+    },
     onSuccess: () => {
       setName("");
       client.invalidateQueries({ queryKey: ["timelines", worldId()] });
-    }
+    },
   }));
 
   const calendarSystem = createMemo<CalendarSystem | null>(() => {
@@ -83,7 +84,7 @@ export function TimelinePage() {
       id: sys.id,
       name: sys.name,
       kind: sys.kind as "gregorian" | "custom",
-      config: sys.config as CalendarSystem["config"]
+      config: sys.config as CalendarSystem["config"],
     };
   });
 
@@ -114,7 +115,9 @@ export function TimelinePage() {
             required
           />
         </div>
-        <button type="submit" disabled={!calendars.data?.[0]}>Create timeline</button>
+        <button type="submit" disabled={!calendars.data?.[0]}>
+          Create timeline
+        </button>
       </form>
 
       <Show when={(timelines.data ?? []).length > 0}>
@@ -132,11 +135,9 @@ export function TimelinePage() {
                     border: selectedTimelineIds().includes(tl.id)
                       ? `2px solid ${tl.color ?? "var(--cds-interactive,#0f62fe)"}`
                       : "1px solid var(--cds-border-subtle-01,#e0e0e0)",
-                    background: selectedTimelineIds().includes(tl.id)
-                      ? "var(--cds-layer-02,#ffffff)"
-                      : "transparent",
+                    background: selectedTimelineIds().includes(tl.id) ? "var(--cds-layer-02,#ffffff)" : "transparent",
                     cursor: "pointer",
-                    "font-size": "0.875rem"
+                    "font-size": "0.875rem",
                   }}
                 >
                   <input
@@ -150,7 +151,7 @@ export function TimelinePage() {
                       width: "0.75rem",
                       height: "0.75rem",
                       "border-radius": "50%",
-                      background: tl.color ?? "var(--cds-interactive,#0f62fe)"
+                      background: tl.color ?? "var(--cds-interactive,#0f62fe)",
                     }}
                   />
                   {tl.name}
@@ -168,7 +169,7 @@ export function TimelinePage() {
                     border: "1px solid var(--cds-border-subtle-01,#e0e0e0)",
                     opacity: "0.45",
                     cursor: "not-allowed",
-                    "font-size": "0.875rem"
+                    "font-size": "0.875rem",
                   }}
                   title="Different calendar system — cannot overlay"
                 >
@@ -178,7 +179,7 @@ export function TimelinePage() {
                       width: "0.75rem",
                       height: "0.75rem",
                       "border-radius": "50%",
-                      background: tl.color ?? "#8d8d8d"
+                      background: tl.color ?? "#8d8d8d",
                     }}
                   />
                   {tl.name}
@@ -202,7 +203,7 @@ export function TimelinePage() {
                   timelineId: placement.timelineId,
                   native: placement.native as Record<string, number>,
                   precision: placement.precision,
-                  labelOverride: placement.labelOverride
+                  labelOverride: placement.labelOverride,
                 });
               }}
             />
@@ -215,7 +216,11 @@ export function TimelinePage() {
             <div class="field" style={{ position: "relative" }}>
               <label>Node</label>
               <input
-                value={selectedNodeId() ? (searchResults()?.find((n: any) => n.id === selectedNodeId())?.name ?? nodeQuery()) : nodeQuery()}
+                value={
+                  selectedNodeId()
+                    ? (searchResults()?.find((n: any) => n.id === selectedNodeId())?.name ?? nodeQuery())
+                    : nodeQuery()
+                }
                 onInput={(e) => {
                   setSelectedNodeId("");
                   setEditingPlacement(null);
@@ -234,7 +239,7 @@ export function TimelinePage() {
                     background: "var(--cds-layer-01,#f4f4f4)",
                     border: "1px solid var(--cds-border-subtle-01,#e0e0e0)",
                     "max-height": "12rem",
-                    overflow: "auto"
+                    overflow: "auto",
                   }}
                 >
                   <For each={searchResults() ?? []}>
@@ -255,10 +260,16 @@ export function TimelinePage() {
                           cursor: "pointer",
                           "text-align": "left",
                           font: "inherit",
-                          "font-size": "0.875rem"
+                          "font-size": "0.875rem",
                         }}
                       >
-                        <small style={{ color: "var(--cds-text-secondary,#525252)", "font-size": "0.75rem", "min-width": "4rem" }}>
+                        <small
+                          style={{
+                            color: "var(--cds-text-secondary,#525252)",
+                            "font-size": "0.75rem",
+                            "min-width": "4rem",
+                          }}
+                        >
                           {node.kind}
                         </small>
                         <span>{node.name}</span>
@@ -271,7 +282,12 @@ export function TimelinePage() {
             <Show when={selectedNodeId()}>
               <Show when={editingPlacement()}>
                 <p style={{ "font-size": "0.875rem", color: "var(--cds-text-secondary,#525252)", margin: "0" }}>
-                  Editing placement for <strong>{searchResults()?.find((n: any) => n.id === selectedNodeId())?.name ?? view.data?.placements?.find((p: any) => p.id === editingPlacement()?.id)?.node?.name ?? "node"}</strong>
+                  Editing placement for{" "}
+                  <strong>
+                    {searchResults()?.find((n: any) => n.id === selectedNodeId())?.name ??
+                      view.data?.placements?.find((p: any) => p.id === editingPlacement()?.id)?.node?.name ??
+                      "node"}
+                  </strong>
                 </p>
               </Show>
               <PlacementEditor

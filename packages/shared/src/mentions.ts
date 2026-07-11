@@ -22,7 +22,7 @@ export function extractWikiLinks(markdown: string | null | undefined): WikiLink[
       raw,
       target,
       display,
-      slug: slugify(target)
+      slug: slugify(target),
     };
   });
 }

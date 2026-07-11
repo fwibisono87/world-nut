@@ -1,5 +1,8 @@
 @import "tailwindcss/theme.css" layer(theme);
-@import "tailwindcss/utilities.css" layer(utilities);
+/* Utilities intentionally UNLAYERED so they win over Carbon's unlayered reset
+   (which forces display:block on header/nav/etc.) and styles.css's .grid.
+   tailwind.css must be imported LAST (see main.tsx) so source order wins ties. */
+@import "tailwindcss/utilities.css";
 
 @theme {
   --color-cds-background: var(--cds-background, #ffffff);

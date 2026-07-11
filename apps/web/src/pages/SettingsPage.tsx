@@ -7,8 +7,14 @@ export function SettingsPage() {
   const params = useParams();
   const worldId = () => params.worldId!;
 
-  const calendars = createQuery(() => ({ queryKey: ["calendars", worldId()], queryFn: () => api.calendarSystems(worldId()) }));
-  const relationTypes = createQuery(() => ({ queryKey: ["relationTypes", worldId()], queryFn: () => api.relationTypes(worldId()) }));
+  const calendars = createQuery(() => ({
+    queryKey: ["calendars", worldId()],
+    queryFn: () => api.calendarSystems(worldId()),
+  }));
+  const relationTypes = createQuery(() => ({
+    queryKey: ["relationTypes", worldId()],
+    queryFn: () => api.relationTypes(worldId()),
+  }));
   const worldTags = createQuery(() => ({ queryKey: ["tags", worldId()], queryFn: () => api.tags(worldId()) }));
 
   return (
@@ -38,14 +44,18 @@ function CalendarSection(props: { calendars: any[]; worldId: string }) {
   const create = createMutation(() => ({
     mutationFn: () => {
       let config = {};
-      try { config = JSON.parse(configJson()); } catch { throw new Error("Invalid JSON in config"); }
+      try {
+        config = JSON.parse(configJson());
+      } catch {
+        throw new Error("Invalid JSON in config");
+      }
       return api.createCalendarSystem(props.worldId, { name: name(), kind: kind(), config });
     },
     onSuccess: () => {
       setName("");
       setConfigJson("{}");
       client.invalidateQueries({ queryKey: ["calendars", props.worldId] });
-    }
+    },
   }));
 
   return (
@@ -64,9 +74,15 @@ function CalendarSection(props: { calendars: any[]; worldId: string }) {
       </div>
       <form
         class="toolbar-panel"
-        onSubmit={(e) => { e.preventDefault(); create.mutate(); }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          create.mutate();
+        }}
       >
-        <div class="field"><label>Name</label><input value={name()} onInput={(e) => setName(e.currentTarget.value)} required /></div>
+        <div class="field">
+          <label>Name</label>
+          <input value={name()} onInput={(e) => setName(e.currentTarget.value)} required />
+        </div>
         <div class="field">
           <label>Kind</label>
           <select value={kind()} onChange={(e) => setKind(e.currentTarget.value as any)}>
@@ -75,11 +91,20 @@ function CalendarSection(props: { calendars: any[]; worldId: string }) {
           </select>
         </div>
         <Show when={kind() === "custom"}>
-          <div class="field"><label>Config JSON</label><textarea value={configJson()} onInput={(e) => setConfigJson(e.currentTarget.value)} style={{ "min-height": "4rem" }} /></div>
+          <div class="field">
+            <label>Config JSON</label>
+            <textarea
+              value={configJson()}
+              onInput={(e) => setConfigJson(e.currentTarget.value)}
+              style={{ "min-height": "4rem" }}
+            />
+          </div>
         </Show>
         <button type="submit">Add calendar</button>
       </form>
-      <Show when={create.error}><p style={{ color: "var(--cds-text-error,#da1e28)" }}>{String(create.error)}</p></Show>
+      <Show when={create.error}>
+        <p style={{ color: "var(--cds-text-error,#da1e28)" }}>{String(create.error)}</p>
+      </Show>
     </section>
   );
 }
@@ -91,8 +116,13 @@ function RelationTypeSection(props: { types: any[]; worldId: string }) {
   const [directed, setDirected] = createSignal(true);
 
   const create = createMutation(() => ({
-    mutationFn: () => api.createRelationType(props.worldId, { name: name(), inverseName: inverseName(), directed: directed() }),
-    onSuccess: () => { setName(""); setInverseName(""); client.invalidateQueries({ queryKey: ["relationTypes", props.worldId] }); }
+    mutationFn: () =>
+      api.createRelationType(props.worldId, { name: name(), inverseName: inverseName(), directed: directed() }),
+    onSuccess: () => {
+      setName("");
+      setInverseName("");
+      client.invalidateQueries({ queryKey: ["relationTypes", props.worldId] });
+    },
   }));
 
   return (
@@ -101,19 +131,52 @@ function RelationTypeSection(props: { types: any[]; worldId: string }) {
       <div style={{ display: "grid", gap: "0.5rem", "margin-bottom": "1rem" }}>
         <For each={props.types}>
           {(rt) => (
-            <div style={{ display: "flex", gap: "0.5rem", "align-items": "center", padding: "0.375rem 0", "border-bottom": "1px solid var(--cds-border-subtle-01,#e0e0e0)" }}>
-              <span style={{ flex: "1", "font-size": "0.875rem" }}>{rt.name} → {rt.inverseName}</span>
+            <div
+              style={{
+                display: "flex",
+                gap: "0.5rem",
+                "align-items": "center",
+                padding: "0.375rem 0",
+                "border-bottom": "1px solid var(--cds-border-subtle-01,#e0e0e0)",
+              }}
+            >
+              <span style={{ flex: "1", "font-size": "0.875rem" }}>
+                {rt.name} → {rt.inverseName}
+              </span>
               <small class="meta">{rt.directed ? "directed" : "undirected"}</small>
               <Show when={rt.worldId}>
-                <button type="button" class="button-ghost" onClick={() => api.deleteRelationType(rt.id).then(() => client.invalidateQueries({ queryKey: ["relationTypes", props.worldId] }))} style={{ color: "var(--cds-text-error,#da1e28)" }}>✕</button>
+                <button
+                  type="button"
+                  class="button-ghost"
+                  onClick={() =>
+                    api
+                      .deleteRelationType(rt.id)
+                      .then(() => client.invalidateQueries({ queryKey: ["relationTypes", props.worldId] }))
+                  }
+                  style={{ color: "var(--cds-text-error,#da1e28)" }}
+                >
+                  ✕
+                </button>
               </Show>
             </div>
           )}
         </For>
       </div>
-      <form class="toolbar-panel" onSubmit={(e) => { e.preventDefault(); create.mutate(); }}>
-        <div class="field"><label>Name</label><input value={name()} onInput={(e) => setName(e.currentTarget.value)} required /></div>
-        <div class="field"><label>Inverse name</label><input value={inverseName()} onInput={(e) => setInverseName(e.currentTarget.value)} required /></div>
+      <form
+        class="toolbar-panel"
+        onSubmit={(e) => {
+          e.preventDefault();
+          create.mutate();
+        }}
+      >
+        <div class="field">
+          <label>Name</label>
+          <input value={name()} onInput={(e) => setName(e.currentTarget.value)} required />
+        </div>
+        <div class="field">
+          <label>Inverse name</label>
+          <input value={inverseName()} onInput={(e) => setInverseName(e.currentTarget.value)} required />
+        </div>
         <label style={{ display: "flex", "align-items": "center", gap: "0.375rem", "font-size": "0.875rem" }}>
           <input type="checkbox" checked={directed()} onChange={(e) => setDirected(e.currentTarget.checked)} /> Directed
         </label>
@@ -130,7 +193,10 @@ function TagSection(props: { tags: any[]; worldId: string }) {
 
   const create = createMutation(() => ({
     mutationFn: () => api.createTag(props.worldId, { name: name(), color: color() }),
-    onSuccess: () => { setName(""); client.invalidateQueries({ queryKey: ["tags", props.worldId] }); }
+    onSuccess: () => {
+      setName("");
+      client.invalidateQueries({ queryKey: ["tags", props.worldId] });
+    },
   }));
 
   return (
@@ -139,17 +205,60 @@ function TagSection(props: { tags: any[]; worldId: string }) {
       <div style={{ display: "flex", "flex-wrap": "wrap", gap: "0.5rem", "margin-bottom": "1rem" }}>
         <For each={props.tags}>
           {(tag) => (
-            <span style={{ display: "flex", "align-items": "center", gap: "0.375rem", padding: "0.25rem 0.5rem", background: "var(--cds-layer-02,#fff)", border: "1px solid var(--cds-border-subtle-01,#e0e0e0)", "font-size": "0.8125rem" }}>
-              <span style={{ width: "0.625rem", height: "0.625rem", "border-radius": "50%", background: tag.color ?? "#8d8d8d" }} />
+            <span
+              style={{
+                display: "flex",
+                "align-items": "center",
+                gap: "0.375rem",
+                padding: "0.25rem 0.5rem",
+                background: "var(--cds-layer-02,#fff)",
+                border: "1px solid var(--cds-border-subtle-01,#e0e0e0)",
+                "font-size": "0.8125rem",
+              }}
+            >
+              <span
+                style={{
+                  width: "0.625rem",
+                  height: "0.625rem",
+                  "border-radius": "50%",
+                  background: tag.color ?? "#8d8d8d",
+                }}
+              />
               {tag.name}
-              <button type="button" class="button-ghost" onClick={() => api.deleteTag(tag.id).then(() => client.invalidateQueries({ queryKey: ["tags", props.worldId] }))} style={{ "min-width": "1rem", padding: "0", color: "var(--cds-text-error,#da1e28)", "font-size": "0.75rem" }}>✕</button>
+              <button
+                type="button"
+                class="button-ghost"
+                onClick={() =>
+                  api.deleteTag(tag.id).then(() => client.invalidateQueries({ queryKey: ["tags", props.worldId] }))
+                }
+                style={{
+                  "min-width": "1rem",
+                  padding: "0",
+                  color: "var(--cds-text-error,#da1e28)",
+                  "font-size": "0.75rem",
+                }}
+              >
+                ✕
+              </button>
             </span>
           )}
         </For>
       </div>
-      <form class="toolbar-panel" onSubmit={(e) => { e.preventDefault(); create.mutate(); }}>
-        <div class="field"><label>Tag name</label><input value={name()} onInput={(e) => setName(e.currentTarget.value)} required /></div>
-        <div class="field"><label>Color</label><input type="color" value={color()} onInput={(e) => setColor(e.currentTarget.value)} /></div>
+      <form
+        class="toolbar-panel"
+        onSubmit={(e) => {
+          e.preventDefault();
+          create.mutate();
+        }}
+      >
+        <div class="field">
+          <label>Tag name</label>
+          <input value={name()} onInput={(e) => setName(e.currentTarget.value)} required />
+        </div>
+        <div class="field">
+          <label>Color</label>
+          <input type="color" value={color()} onInput={(e) => setColor(e.currentTarget.value)} />
+        </div>
         <button type="submit">Add tag</button>
       </form>
     </section>
@@ -180,7 +289,7 @@ function ExportImportSection(props: { worldId: string }) {
     try {
       const text = await file.text();
       const bundle = JSON.parse(text);
-      const world = await api.importWorld(bundle) as any;
+      const world = (await api.importWorld(bundle)) as any;
       window.location.href = `/w/${world.id}`;
     } catch (err) {
       setImportError(String(err));
@@ -193,7 +302,9 @@ function ExportImportSection(props: { worldId: string }) {
     <section class="panel">
       <h2>Export / Import</h2>
       <div style={{ display: "flex", gap: "1rem", "align-items": "center" }}>
-        <button type="button" onClick={handleExport}>Export world as JSON</button>
+        <button type="button" onClick={handleExport}>
+          Export world as JSON
+        </button>
         <label class="button button-secondary" style={{ cursor: "pointer" }}>
           {importing() ? "Importing…" : "Import world from JSON"}
           <input type="file" accept=".json" onChange={handleImport} style={{ display: "none" }} />

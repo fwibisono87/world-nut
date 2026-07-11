@@ -12,7 +12,7 @@ export function TagPicker(props: TagPickerProps) {
   const client = useQueryClient();
   const allTags = createQuery(() => ({
     queryKey: ["tags", props.worldId],
-    queryFn: () => api.tags(props.worldId)
+    queryFn: () => api.tags(props.worldId),
   }));
 
   const selectedIds = () => new Set(props.selectedTags.map((t) => t.id));
@@ -20,12 +20,12 @@ export function TagPicker(props: TagPickerProps) {
 
   const add = createMutation(() => ({
     mutationFn: (tagId: string) => api.addNodeTag(props.nodeId, tagId),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["node", props.nodeId] })
+    onSuccess: () => client.invalidateQueries({ queryKey: ["node", props.nodeId] }),
   }));
 
   const remove = createMutation(() => ({
     mutationFn: (tagId: string) => api.removeNodeTag(props.nodeId, tagId),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["node", props.nodeId] })
+    onSuccess: () => client.invalidateQueries({ queryKey: ["node", props.nodeId] }),
   }));
 
   return (
@@ -40,7 +40,7 @@ export function TagPicker(props: TagPickerProps) {
               padding: "0.1875rem 0.5rem",
               background: "var(--cds-layer-02, #fff)",
               border: "1px solid var(--cds-border-subtle-01, #e0e0e0)",
-              "font-size": "0.8125rem"
+              "font-size": "0.8125rem",
             }}
           >
             <span
@@ -48,7 +48,7 @@ export function TagPicker(props: TagPickerProps) {
                 width: "0.5rem",
                 height: "0.5rem",
                 "border-radius": "50%",
-                background: tag.color ?? "#8d8d8d"
+                background: tag.color ?? "#8d8d8d",
               }}
             />
             {tag.name}
@@ -56,7 +56,12 @@ export function TagPicker(props: TagPickerProps) {
               type="button"
               class="button-ghost"
               onClick={() => remove.mutate(tag.id)}
-              style={{ "min-width": "1rem", padding: "0", color: "var(--cds-text-error,#da1e28)", "font-size": "0.6875rem" }}
+              style={{
+                "min-width": "1rem",
+                padding: "0",
+                color: "var(--cds-text-error,#da1e28)",
+                "font-size": "0.6875rem",
+              }}
             >
               ✕
             </button>
@@ -73,11 +78,7 @@ export function TagPicker(props: TagPickerProps) {
           style={{ "font-size": "0.8125rem", "min-height": "1.5rem", padding: "0 0.375rem" }}
         >
           <option value="">+ Add tag</option>
-          <For each={available()}>
-            {(tag: any) => (
-              <option value={tag.id}>{tag.name}</option>
-            )}
-          </For>
+          <For each={available()}>{(tag: any) => <option value={tag.id}>{tag.name}</option>}</For>
         </select>
       </Show>
     </div>

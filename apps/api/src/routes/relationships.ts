@@ -1,20 +1,38 @@
 import { Elysia, t } from "elysia";
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
-import { RelationTypeResponse, RelationshipResponse, GraphResponse, OkResponse } from "@worldbuilder/shared";
+import {
+  RelationTypeResponse,
+  RelationshipResponse,
+  GraphResponse,
+  NodeKindSchema,
+  OkResponse,
+} from "@worldbuilder/shared";
 import { db } from "../db/client";
 import { mentions, nodes, relationships, relationTypes } from "../db/schema";
 import { badRequest, notFound } from "../services/http";
 import { jsonSafe } from "../services/serialize";
 
 export const relationshipRoutes = new Elysia()
-  .get("/worlds/:worldId/relation-types", async ({ params }) =>
-    jsonSafe(await db.select().from(relationTypes).where(or(eq(relationTypes.worldId, params.worldId), isNull(relationTypes.worldId)))), {
-    response: t.Array(RelationTypeResponse)
-  })
+  .get(
+    "/worlds/:worldId/relation-types",
+    async ({ params }) =>
+      jsonSafe(
+        await db
+          .select()
+          .from(relationTypes)
+          .where(or(eq(relationTypes.worldId, params.worldId), isNull(relationTypes.worldId))),
+      ),
+    {
+      response: t.Array(RelationTypeResponse),
+    },
+  )
   .post(
     "/worlds/:worldId/relation-types",
     async ({ params, body }) => {
-      const [type] = await db.insert(relationTypes).values({ worldId: params.worldId, ...body }).returning();
+      const [type] = await db
+        .insert(relationTypes)
+        .values({ worldId: params.worldId, ...body })
+        .returning();
       return type;
     },
     {
@@ -22,10 +40,10 @@ export const relationshipRoutes = new Elysia()
         name: t.String({ minLength: 1 }),
         inverseName: t.String({ minLength: 1 }),
         directed: t.Boolean(),
-        sourceKind: t.Optional(t.Nullable(t.String())),
-        targetKind: t.Optional(t.Nullable(t.String()))
-      })
-    }
+        sourceKind: t.Optional(t.Nullable(NodeKindSchema)),
+        targetKind: t.Optional(t.Nullable(NodeKindSchema)),
+      }),
+    },
   )
   .patch(
     "/relation-types/:id",
@@ -35,30 +53,32 @@ export const relationshipRoutes = new Elysia()
         if (!existing) notFound("Relation type not found");
         return existing;
       }
-      const [type] = await db
-        .update(relationTypes)
-        .set(body)
-        .where(eq(relationTypes.id, params.id))
-        .returning();
+      const [type] = await db.update(relationTypes).set(body).where(eq(relationTypes.id, params.id)).returning();
       if (!type) notFound("Relation type not found");
       return type;
     },
     {
-      body: t.Partial(t.Object({
-        name: t.String({ minLength: 1 }),
-        inverseName: t.String({ minLength: 1 }),
-        directed: t.Boolean(),
-        sourceKind: t.Nullable(t.String()),
-        targetKind: t.Nullable(t.String())
-      }))
-    }
+      body: t.Partial(
+        t.Object({
+          name: t.String({ minLength: 1 }),
+          inverseName: t.String({ minLength: 1 }),
+          directed: t.Boolean(),
+          sourceKind: t.Nullable(NodeKindSchema),
+          targetKind: t.Nullable(NodeKindSchema),
+        }),
+      ),
+    },
   )
-  .delete("/relation-types/:id", async ({ params }) => {
-    await db.delete(relationTypes).where(eq(relationTypes.id, params.id));
-    return { ok: true };
-  }, {
-    response: OkResponse
-  })
+  .delete(
+    "/relation-types/:id",
+    async ({ params }) => {
+      await db.delete(relationTypes).where(eq(relationTypes.id, params.id));
+      return { ok: true };
+    },
+    {
+      response: OkResponse,
+    },
+  )
   .post(
     "/relationships",
     async ({ body }) => {
@@ -68,6 +88,8 @@ export const relationshipRoutes = new Elysia()
 
       if (!source || !target || !type) notFound("Relationship input not found");
       if (source.worldId !== target.worldId) badRequest("Relationships cannot cross worlds");
+      if (type.worldId !== null && type.worldId !== source.worldId)
+        badRequest("Relation type belongs to another world");
       if (type.sourceKind && type.sourceKind !== source.kind) badRequest("Source kind does not match relation type");
       if (type.targetKind && type.targetKind !== target.kind) badRequest("Target kind does not match relation type");
 
@@ -84,23 +106,27 @@ export const relationshipRoutes = new Elysia()
         sourceNodeId: t.String({ format: "uuid" }),
         targetNodeId: t.String({ format: "uuid" }),
         relationTypeId: t.String({ format: "uuid" }),
-        note: t.Optional(t.Nullable(t.String()))
+        note: t.Optional(t.Nullable(t.String())),
       }),
-      response: RelationshipResponse
-    }
+      response: RelationshipResponse,
+    },
   )
-  .delete("/relationships/:id", async ({ params }) => {
-    await db.delete(relationships).where(eq(relationships.id, params.id));
-    return { ok: true };
-  }, {
-    response: OkResponse
-  })
+  .delete(
+    "/relationships/:id",
+    async ({ params }) => {
+      await db.delete(relationships).where(eq(relationships.id, params.id));
+      return { ok: true };
+    },
+    {
+      response: OkResponse,
+    },
+  )
   .get("/nodes/:id/relationships", async ({ params }) =>
     db
       .select({ relationship: relationships, type: relationTypes })
       .from(relationships)
       .innerJoin(relationTypes, eq(relationships.relationTypeId, relationTypes.id))
-      .where(or(eq(relationships.sourceNodeId, params.id), eq(relationships.targetNodeId, params.id)))
+      .where(or(eq(relationships.sourceNodeId, params.id), eq(relationships.targetNodeId, params.id))),
   )
   .get("/nodes/:id/backlinks", async ({ params }) => {
     const inbound = await db
@@ -113,7 +139,7 @@ export const relationshipRoutes = new Elysia()
     return inbound.map((item) => ({
       node: item.source,
       label: item.type.directed ? item.type.inverseName : item.type.name,
-      via: "relationship"
+      via: "relationship",
     }));
   })
   .get(
@@ -139,7 +165,7 @@ export const relationshipRoutes = new Elysia()
       const relClauses = [
         eq(relationships.worldId, params.worldId),
         inArray(relationships.sourceNodeId, nodeIds),
-        inArray(relationships.targetNodeId, nodeIds)
+        inArray(relationships.targetNodeId, nodeIds),
       ];
 
       let relRows: Array<{ sourceNodeId: string; targetNodeId: string; typeName: string; directed: boolean }>;
@@ -150,7 +176,7 @@ export const relationshipRoutes = new Elysia()
             sourceNodeId: relationships.sourceNodeId,
             targetNodeId: relationships.targetNodeId,
             typeName: relationTypes.name,
-            directed: relationTypes.directed
+            directed: relationTypes.directed,
           })
           .from(relationships)
           .innerJoin(relationTypes, eq(relationships.relationTypeId, relationTypes.id))
@@ -161,36 +187,34 @@ export const relationshipRoutes = new Elysia()
             sourceNodeId: relationships.sourceNodeId,
             targetNodeId: relationships.targetNodeId,
             typeName: relationTypes.name,
-            directed: relationTypes.directed
+            directed: relationTypes.directed,
           })
           .from(relationships)
           .innerJoin(relationTypes, eq(relationships.relationTypeId, relationTypes.id))
           .where(and(...relClauses));
       }
 
-      const edges: Array<{ source: string; target: string; label: string; type: string; directed: boolean }> = relRows.map((r) => ({
-        source: r.sourceNodeId,
-        target: r.targetNodeId,
-        label: r.typeName,
-        type: "relationship",
-        directed: r.directed
-      }));
+      const edges: Array<{ source: string; target: string; label: string; type: string; directed: boolean }> =
+        relRows.map((r) => ({
+          source: r.sourceNodeId,
+          target: r.targetNodeId,
+          label: r.typeName,
+          type: "relationship",
+          directed: r.directed,
+        }));
 
       if (includeMentions) {
         const mentionRows = await db
           .select({ sourceNodeId: mentions.sourceNodeId, targetNodeId: mentions.targetNodeId })
           .from(mentions)
-          .where(and(
-            inArray(mentions.sourceNodeId, nodeIds),
-            inArray(mentions.targetNodeId, nodeIds)
-          ));
+          .where(and(inArray(mentions.sourceNodeId, nodeIds), inArray(mentions.targetNodeId, nodeIds)));
         for (const m of mentionRows) {
           edges.push({
             source: m.sourceNodeId,
             target: m.targetNodeId,
             label: "mentions",
             type: "mention" as const,
-            directed: true
+            directed: true,
           });
         }
       }
@@ -202,8 +226,8 @@ export const relationshipRoutes = new Elysia()
         kind: t.Optional(t.String()),
         relationType: t.Optional(t.String()),
         includeMentions: t.Optional(t.String()),
-        limit: t.Optional(t.String())
+        limit: t.Optional(t.String()),
       }),
-      response: GraphResponse
-    }
+      response: GraphResponse,
+    },
   );

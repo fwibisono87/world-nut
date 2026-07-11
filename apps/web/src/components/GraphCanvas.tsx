@@ -20,7 +20,7 @@ const KIND_COLORS: Record<string, string> = {
   religion: "#d4a60b",
   era: "#8d8d8d",
   note: "#525252",
-  custom: "#393939"
+  custom: "#393939",
 };
 
 export function GraphCanvas(props: GraphCanvasProps) {
@@ -29,7 +29,7 @@ export function GraphCanvas(props: GraphCanvasProps) {
 
   function buildElements() {
     const cyNodes = props.nodes.map((n) => ({
-      data: { id: n.id, label: n.name, kind: n.kind }
+      data: { id: n.id, label: n.name, kind: n.kind },
     }));
     const cyEdges = props.edges.map((e, i) => ({
       data: {
@@ -38,8 +38,8 @@ export function GraphCanvas(props: GraphCanvasProps) {
         target: e.target,
         label: e.label,
         edgeType: e.type,
-        directed: e.directed
-      }
+        directed: e.directed,
+      },
     }));
     return [...cyNodes, ...cyEdges];
   }
@@ -61,8 +61,8 @@ export function GraphCanvas(props: GraphCanvasProps) {
             width: 18,
             height: 18,
             "border-width": 2,
-            "border-color": (ele: any) => KIND_COLORS[ele.data("kind")] ?? "#525252"
-          } as any
+            "border-color": (ele: any) => KIND_COLORS[ele.data("kind")] ?? "#525252",
+          } as any,
         },
         {
           selector: "edge",
@@ -76,8 +76,8 @@ export function GraphCanvas(props: GraphCanvasProps) {
             "font-size": 9,
             color: "#8d8d8d",
             "text-rotation": "autorotate",
-            "text-margin-y": -8
-          } as any
+            "text-margin-y": -8,
+          } as any,
         },
         {
           selector: 'edge[edgeType="mention"]',
@@ -85,20 +85,20 @@ export function GraphCanvas(props: GraphCanvasProps) {
             "line-style": "dashed",
             "line-color": "#c6c6c6",
             "target-arrow-color": "#c6c6c6",
-            opacity: 0.5
-          } as any
-        }
+            opacity: 0.5,
+          } as any,
+        },
       ],
       layout: {
         name: "cose",
         animate: false,
         nodeRepulsion: () => 8000,
         idealEdgeLength: () => 120,
-        gravity: 0.25
+        gravity: 0.25,
       } as any,
       userZoomingEnabled: true,
       userPanningEnabled: true,
-      boxSelectionEnabled: false
+      boxSelectionEnabled: false,
     });
 
     cy.on("tap", "node", (event) => {
@@ -116,7 +116,7 @@ export function GraphCanvas(props: GraphCanvasProps) {
       animate: false,
       nodeRepulsion: () => 8000,
       idealEdgeLength: () => 120,
-      gravity: 0.25
+      gravity: 0.25,
     } as any).run();
     cy.fit(undefined, 30);
   });
@@ -132,7 +132,7 @@ export function GraphCanvas(props: GraphCanvasProps) {
         width: "100%",
         height: "480px",
         border: "1px solid var(--cds-border-subtle-01, #e0e0e0)",
-        background: "var(--cds-layer-01, #f4f4f4)"
+        background: "var(--cds-layer-01, #f4f4f4)",
       }}
     />
   );

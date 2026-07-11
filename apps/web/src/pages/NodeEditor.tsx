@@ -18,12 +18,12 @@ export function NodeEditor() {
   const existing = createQuery(() => ({
     queryKey: ["node", nodeId()],
     queryFn: () => api.node(nodeId()),
-    enabled: isEditing()
+    enabled: isEditing(),
   }));
 
   const relationTypes = createQuery(() => ({
     queryKey: ["relationTypes", worldId()],
-    queryFn: () => api.relationTypes(worldId())
+    queryFn: () => api.relationTypes(worldId()),
   }));
 
   const [kind, setKind] = createSignal<NodeKind>("note");
@@ -61,7 +61,7 @@ export function NodeEditor() {
         name: name(),
         summary: summary() || null,
         bodyMarkdown: bodyMarkdown() || null,
-        attributes: attributes()
+        attributes: attributes(),
       };
       return isEditing() ? api.updateNode(nodeId(), payload) : api.createNode(worldId(), payload);
     },
@@ -69,7 +69,7 @@ export function NodeEditor() {
       client.invalidateQueries({ queryKey: ["nodes", worldId()] });
       client.invalidateQueries({ queryKey: ["node", node.id] });
       navigate(`/w/${worldId()}/nodes/${node.id}`);
-    }
+    },
   }));
 
   const searchNodes = (query: string) => api.search(worldId(), query);
@@ -128,11 +128,7 @@ export function NodeEditor() {
         <Show when={isEditing()}>
           <div class="field">
             <label>Tags</label>
-            <TagPicker
-              worldId={worldId()}
-              nodeId={nodeId()}
-              selectedTags={existing.data?.tags ?? []}
-            />
+            <TagPicker worldId={worldId()} nodeId={nodeId()} selectedTags={existing.data?.tags ?? []} />
           </div>
         </Show>
         <div>
